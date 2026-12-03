@@ -26,7 +26,7 @@ export async function findAvailablePort(
   startPort: number = 3001,
   host: string = "127.0.0.1"
 ): Promise<number> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     checkPortAvailability(startPort, host).then((isAvailable) => {
       if (isAvailable) {
         resolve(startPort);
@@ -34,8 +34,8 @@ export async function findAvailablePort(
         console.log(
           `${yellowArrow} Port ${yellow(String(startPort))} is in use, trying ${yellow(String(startPort + 1))} instead.`
         );
-        findAvailablePort(startPort + 1).then(resolve);
+        findAvailablePort(startPort + 1, host).then(resolve, reject);
       }
-    });
+    }, reject);
   });
 }
