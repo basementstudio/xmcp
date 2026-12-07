@@ -1,6 +1,7 @@
 import { type AuthInfo, createMcpHandler } from "@modelcontextprotocol/server";
 
 import { httpRequestContextProvider } from "@/runtime/contexts/http-request-context";
+import { withMcpSpans } from "@/runtime/otel";
 import { extractClientInfoFromMessages } from "@/runtime/utils/client-info";
 import { createServer } from "@/runtime/utils/server";
 
@@ -9,7 +10,7 @@ export interface XmcpHandlerOptions {
 }
 
 // The SDK creates a fresh server for each request, including legacy clients.
-const handler = createMcpHandler(createServer, {
+const handler = createMcpHandler(withMcpSpans(createServer), {
   legacy: "stateless",
   maxSubscriptions: HTTP_CONFIG.maxSubscriptions,
 });

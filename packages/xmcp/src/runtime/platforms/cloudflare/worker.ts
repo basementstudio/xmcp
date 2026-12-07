@@ -5,6 +5,7 @@ import {
 } from "@modelcontextprotocol/server";
 
 import { httpRequestContextProvider } from "@/runtime/contexts/http-request-context";
+import { withMcpSpans } from "@/runtime/otel";
 import { extractClientInfoFromMessages } from "@/runtime/utils/client-info";
 import { createServer } from "@/runtime/utils/server";
 import type { WebMiddleware, WebMiddlewareContext } from "@/types/middleware";
@@ -119,7 +120,7 @@ preloadSchemas();
 
 // A fresh McpServer is built per request; no state survives between requests.
 // responseMode "json" preserves the Worker's JSON-only response semantics.
-const mcpHandler = createMcpHandler(createServer, {
+const mcpHandler = createMcpHandler(withMcpSpans(createServer), {
   legacy: "stateless",
   responseMode: "json",
   maxSubscriptions: httpConfig.maxSubscriptions,

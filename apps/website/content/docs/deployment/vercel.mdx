@@ -38,6 +38,58 @@ invocation open until the client disconnects or the platform reaches its maximum
 duration. A positive cap limits concurrent subscriptions, not their duration;
 xmcp does not change the SDK default automatically for Vercel.
 
+## MCP observability
+
+xmcp writes one OpenTelemetry span per MCP message, following the [OpenTelemetry MCP semantic conventions](https://opentelemetry.io/docs/specs/semconv/gen-ai/mcp/). Vercel reads these spans to fill the [MCP observability](https://vercel.com/docs/observability/mcp) tab: tool calls, failures by reason, latency, top tools and top clients.
+
+Spans are written only when your app registers an OpenTelemetry tracer provider. Install `@vercel/otel`:
+
+<TerminalTabs
+  tabs={[
+    {
+      label: "pnpm",
+      value: "pnpm",
+      content:
+        "pnpm add @vercel/otel @opentelemetry/api @opentelemetry/api-logs",
+    },
+    {
+      label: "npm",
+      value: "npm",
+      content: "npm i @vercel/otel @opentelemetry/api @opentelemetry/api-logs",
+    },
+    {
+      label: "yarn",
+      value: "yarn",
+      content:
+        "yarn add @vercel/otel @opentelemetry/api @opentelemetry/api-logs",
+    },
+    {
+      label: "bun",
+      value: "bun",
+      content:
+        "bun add @vercel/otel @opentelemetry/api @opentelemetry/api-logs",
+    },
+  ]}
+/>
+
+Register it in `src/middleware.ts`, which xmcp loads once before serving requests:
+
+```ts title="src/middleware.ts"
+import { registerOTel } from "@vercel/otel";
+
+registerOTel({ serviceName: "my-mcp-server" });
+```
+
+With the [Next.js adapter](/docs/adapters/nextjs), call `registerOTel` from `instrumentation.ts` instead, as Next.js expects.
+
+Then open **Settings → Tracing** in your Vercel project, turn tracing on and add a sampling rule for your MCP endpoint (`/mcp` by default). The MCP tab counts sampled spans only, so sample 100% of the route for exact counts.
+
+Each span records the MCP method, the tool or prompt name, the outcome and error type, the negotiated protocol version, the client (`claude`, `cursor`, `codex`, `node`, and so on, from the user agent or OAuth client ID) and whether the request carried verified auth. Auth is reported only where the adapter passes verified auth info to the MCP server: the Next.js adapter's `withAuth`, the NestJS guard and Cloudflare Workers. API key, JWT and auth plugin middleware on the HTTP transport leave it unset. Tool and prompt names are recorded only for registered components. xmcp never records arguments, results or error messages. `@vercel/otel` copies the request's raw `User-Agent` onto the spans it treats as roots, which includes these.
+
+A tool that returns `isError` counts as an execution failure, and arguments that fail the tool's schema count as a request error. Requests that never reach the MCP server produce no span: ones your HTTP middleware rejects, such as failed API key or JWT checks, and ones the MCP SDK rejects first, such as an unsupported protocol revision or mismatched headers. `subscriptions/listen` streams, which the SDK serves without the server, get no span either.
+
+See the [runnable example](https://github.com/basementstudio/xmcp/tree/main/examples/vercel-observability).
+
 ## Get started with Vercel CLI
 
 You can initialize a new xmcp app with Vercel CLI with the following command:
