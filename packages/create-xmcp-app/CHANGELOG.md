@@ -1,5 +1,11 @@
 # create-xmcp-app
 
+## 1.13.5
+
+### Patch Changes
+
+- 8d68f2d: Upgrade `tar` to 8, which fixes its open security advisories. `--example` now hands the downloaded archive to tar 8's `extract({ input })` instead of piping a Node stream into it.
+
 ## 1.13.4
 
 No changes in this release.
