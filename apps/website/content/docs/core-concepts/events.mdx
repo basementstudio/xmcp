@@ -173,6 +173,8 @@ export const schema = {
 
 The client then sends `Mcp-Param-Region` with the argument's value, and xmcp rejects a request whose header is missing or disagrees with `arguments`. Numbers are compared numerically, and values encoded as `=?base64?…?=` are decoded first. Header values are visible to every proxy on the way, so do not annotate sensitive arguments.
 
+Browser clients need these headers allowed by CORS. The built-in HTTP transport and Cloudflare Workers allow any `Mcp-Param-*` header a preflight asks for. With an adapter such as Express or Next.js, your app answers preflights, so add the headers there.
+
 The checks apply only to 2026-07-28 HTTP requests. Older clients and STDIO do not send these headers and are not checked. The spec asks for HTTP status 400 on a mismatch; xmcp returns the `-32020` JSON-RPC error with status 200, because the check runs inside the request handler and the SDK answers handler errors with 200.
 
 ## Visibility and authorization

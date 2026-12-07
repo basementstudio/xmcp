@@ -33,9 +33,12 @@ export function addCorsHeaders(
  * Handle CORS preflight requests
  */
 export function handleCorsPreflightRequest(
-  requestOrigin: string | null
+  requestOrigin: string | null,
+  requestedHeaders: string | null
 ): Response {
-  const headers = new Headers(buildCorsHeaders(corsConfig, requestOrigin));
+  const headers = new Headers(
+    buildCorsHeaders(corsConfig, requestOrigin, requestedHeaders)
+  );
 
   return new Response(null, {
     status: 204,

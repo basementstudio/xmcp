@@ -198,7 +198,10 @@ export default {
 
     // Handle CORS preflight
     if (request.method === "OPTIONS") {
-      return handleCorsPreflightRequest(requestOrigin);
+      return handleCorsPreflightRequest(
+        requestOrigin,
+        request.headers.get("access-control-request-headers")
+      );
     }
 
     // Normalize the MCP endpoint path
