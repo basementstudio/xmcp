@@ -1,5 +1,12 @@
 # @xmcp-dev/x402
 
+## 1.5.0
+
+### Minor Changes
+
+- d838797: Nano: add `nanoBlockPaymentPayload` for clients whose wallet signs the send but leaves publishing to the server (`payload.block`). Before the block leaves the client it is checked against the plan from `planNanoPayment`: a send, not an open block, to `payTo`, of exactly `amountRaw` counted from the caller's `previousBalanceRaw`, and for a bound offer carrying the order-commitment representative. It returns the `_meta["x402/payment"]` value and the block hash, so a call answered "published but not confirmed" can be retried with `nanoPaymentPayload` instead of signing again. Nothing signs or holds a key. Servers are unchanged.
+- 546c859: Nano: add `planNanoPayment` and `nanoPaymentPayload` for clients that pay tools on `nano`. The plan reads a 402 offer (v1 or v2) and gives the exact raw amount, the `payTo` account (checksum checked, optionally against an allow list) and, for an offer bound with `xno-binding/v1/rep`, the order-commitment representative the send must carry; an offer above the caller's `maxAmountRaw` is refused. The payload builds the `_meta["x402/payment"]` value from the hash of the send the payer's wallet published. Nothing signs or holds a key. Servers are unchanged.
+
 ## 1.4.0
 
 ### Minor Changes
