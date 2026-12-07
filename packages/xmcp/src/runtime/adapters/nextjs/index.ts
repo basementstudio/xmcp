@@ -4,6 +4,7 @@ import { createMcpHandler } from "@modelcontextprotocol/server";
 
 import { httpRequestContextProvider } from "@/runtime/contexts/http-request-context";
 import { setHttpRequestContext } from "@/runtime/contexts/http-request-context";
+import { withMcpSpans } from "@/runtime/otel";
 import { extractClientInfoFromMessages } from "@/runtime/utils/client-info";
 
 import { initializeMcpServer } from "./handler/server-lifecycle";
@@ -11,7 +12,7 @@ import { initializeMcpServer } from "./handler/server-lifecycle";
 // A fresh McpServer is built per request; no state survives between requests.
 // 2026-07-28 traffic is served natively, 2025-era traffic through the SDK's
 // stateless fallback.
-const mcpHandler = createMcpHandler(initializeMcpServer, {
+const mcpHandler = createMcpHandler(withMcpSpans(initializeMcpServer), {
   legacy: "stateless",
   maxSubscriptions: HTTP_CONFIG.maxSubscriptions,
 });

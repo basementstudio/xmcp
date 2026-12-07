@@ -1,0 +1,21 @@
+{
+  "name": "vercel-observability",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "xmcp build",
+    "start": "node dist/http.js"
+  },
+  "dependencies": {
+    "@opentelemetry/api": "^1.9.0",
+    "@opentelemetry/api-logs": "^0.200.0",
+    "@vercel/otel": "^2.3.0",
+    "xmcp": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "@xmcp-dev/compiler": "workspace:*",
+    "typescript": "^5.9.3"
+  }
+}

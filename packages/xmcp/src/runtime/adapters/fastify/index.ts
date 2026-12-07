@@ -6,6 +6,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { CorsConfig } from "@/config";
 import { httpRequestContextProvider } from "@/runtime/contexts/http-request-context";
+import { withMcpSpans } from "@/runtime/otel";
 import { setHeaders } from "@/runtime/transports/http/cors";
 import { extractClientInfoFromMessages } from "@/runtime/utils/client-info";
 import { createServer } from "@/runtime/utils/server";
@@ -23,7 +24,7 @@ const corsConfig = HTTP_CORS_CONFIG as CorsConfig;
 // A fresh McpServer is built per request; no state survives between requests.
 // 2026-07-28 traffic is served natively, 2025-era traffic through the SDK's
 // stateless fallback.
-const mcpHandler = createMcpHandler(createServer, {
+const mcpHandler = createMcpHandler(withMcpSpans(createServer), {
   legacy: "stateless",
   maxSubscriptions: httpConfig.maxSubscriptions,
   onerror: httpConfig.debug

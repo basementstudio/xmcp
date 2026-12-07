@@ -18,6 +18,7 @@ import {
   setHttpRequestContext,
 } from "@/runtime/contexts/http-request-context";
 import { Provider } from "@/runtime/middlewares/utils";
+import { withMcpSpans } from "@/runtime/otel";
 import { extractClientInfoFromMessages } from "@/runtime/utils/client-info";
 import { findAvailablePort } from "@/runtime/utils/port-utils";
 import { resolveRequestOrigin } from "@/runtime/utils/request-origin";
@@ -72,11 +73,14 @@ export class StatelessStreamableHTTPTransport {
     this.corsConfig = corsConfig;
     this.providers = providers;
 
-    this.mcpHandler = createMcpHandler(() => this.createServerFn(), {
-      legacy: "stateless",
-      onerror: (error) => this.log("MCP handler error:", error),
-      maxSubscriptions: this.options.maxSubscriptions,
-    });
+    this.mcpHandler = createMcpHandler(
+      withMcpSpans(() => this.createServerFn()),
+      {
+        legacy: "stateless",
+        onerror: (error) => this.log("MCP handler error:", error),
+        maxSubscriptions: this.options.maxSubscriptions,
+      }
+    );
     this.nodeMcpHandler = toNodeHandler(this.mcpHandler, {
       onerror: (error) =>
         console.error("[HTTP-server] Error handling MCP request:", error),
