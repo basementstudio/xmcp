@@ -81,7 +81,10 @@ export function cloudflareApiKeyAuthMiddleware(
     if (!apiKeyHeader) {
       return jsonUnauthorized(errorMessage);
     }
-    if ("apiKey" in config && apiKeyHeader !== apiKey) {
+    if (
+      "apiKey" in config &&
+      !(await safeEqual(apiKeyHeader, apiKey as string))
+    ) {
       return jsonUnauthorized(errorMessage);
     }
     if (validateApiKey) {
@@ -92,6 +95,27 @@ export function cloudflareApiKeyAuthMiddleware(
     }
     return;
   };
+}
+
+const encoder = new TextEncoder();
+
+/**
+ * Compares two keys in constant time with Web Crypto only, so it runs on
+ * Workers without `node:crypto`. Hashing first gives both sides the same
+ * length, so the comparison reveals neither the key nor its length.
+ */
+async function safeEqual(a: string, b: string): Promise<boolean> {
+  const [left, right] = await Promise.all(
+    [a, b].map(
+      async (value) =>
+        new Uint8Array(
+          await crypto.subtle.digest("SHA-256", encoder.encode(value))
+        )
+    )
+  );
+  let diff = 0;
+  for (let i = 0; i < left.length; i++) diff |= left[i] ^ right[i];
+  return diff === 0;
 }
 
 function jsonUnauthorized(message: string): Response {
