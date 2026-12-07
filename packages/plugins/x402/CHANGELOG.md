@@ -1,5 +1,11 @@
 # @xmcp-dev/x402
 
+## 1.5.1
+
+### Patch Changes
+
+- c90a814: Depend on `zod` 4.6.7 or later instead of 3.x, which fixes GHSA-mrhx-c7xc-m3w5.
+
 ## 1.5.0
 
 ### Minor Changes
