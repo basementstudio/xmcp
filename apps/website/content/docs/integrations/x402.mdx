@@ -238,7 +238,7 @@ Things to know before using it:
 
 ### Paying with a signed block
 
-Clients of the x402 Nano `exact` scheme (for example `@x402nano/exact`) send the signed send block itself as `payload.block` instead of a hash:
+Clients of the x402 Nano `exact` scheme (for example `@x402nano/exact`, or an xmcp client using `nanoBlockPaymentPayload`, see [Paying from an xmcp client](#paying-from-an-xmcp-client)) send the signed send block itself as `payload.block` instead of a hash:
 
 ```json
 {
@@ -272,6 +272,51 @@ A block that is already on the ledger is not published again; it is verified by 
 </Callout>
 
 If the block was published but the node has not confirmed it in time, the call gets a 402 whose `error` names the block hash and says it may still confirm. The payer's XNO has already left its account, so a client should retry with that hash as `payload.blockHash` (or the same block, and the same `orderId` when `requireBinding` is on) instead of signing a new block and paying again.
+
+### Paying from an xmcp client
+
+`@xmcp-dev/x402` also has client helpers. They never sign, hold a key or call a node: the payer's wallet does that. `planNanoPayment` reads the 402 offer a `nano` tool returned and says what the wallet has to send. It refuses the offer before anything is sent when the amount is above `maxAmountRaw` or the payee is not in `allowedPayees`.
+
+When the wallet publishes the send itself, pay with its hash:
+
+```typescript
+import { planNanoPayment, nanoPaymentPayload } from "@xmcp-dev/x402";
+
+const unpaid = await client.callTool({ name: "word-count", arguments });
+const plan = await planNanoPayment(unpaid, {
+  maxAmountRaw: 10n ** 28n, // pay at most 0.01 XNO for one call
+  allowedPayees: [process.env.EXPECTED_NANO_PAYEE!],
+});
+
+// Send exactly plan.amountRaw to plan.payTo. For an offer bound to an order,
+// the send block must carry plan.representative.
+const blockHash = await wallet.send(plan); // your wallet
+
+await client.callTool({
+  name: "word-count",
+  arguments,
+  _meta: { "x402/payment": nanoPaymentPayload(plan, blockHash) },
+});
+```
+
+When the wallet signs the send but leaves publishing to the server, pass the signed block to `nanoBlockPaymentPayload` instead. It checks the block against the plan before it leaves the client, because a signed block is spent once the server has it: it must be a send (not an open block) to `plan.payTo` of exactly `plan.amountRaw`, counted from the balance before the send, and carry `plan.representative` for a bound offer. Anything else throws and nothing is sent.
+
+```typescript
+import { nanoBlockPaymentPayload, nanoPaymentPayload } from "@xmcp-dev/x402";
+
+const signed = await wallet.signSend(plan); // signed, not published
+const { payment, blockHash } = nanoBlockPaymentPayload(plan, signed, {
+  previousBalanceRaw: wallet.balanceRaw, // balance before this send
+});
+
+await client.callTool({
+  name: "word-count",
+  arguments,
+  _meta: { "x402/payment": payment },
+});
+```
+
+If the server answers that the block was published but is not confirmed yet, retry with `nanoPaymentPayload(plan, blockHash)` instead of signing a second send.
 
 ### Keeping claims across restarts
 
