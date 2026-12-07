@@ -100,6 +100,10 @@ absent from `skills/list` and its files cannot be read. Skills have no tags, so
 tag rules never match them: when `include` is set, list a skill in
 `include.names` to keep serving it.
 
+[Events](/docs/core-concepts/events) follow the name and tag rules of their
+metadata: an excluded event is absent from `events/list`, and polling or
+streaming it returns an unknown-event error.
+
 Rules are applied during server setup and are the same for every client.
 Component modules are still imported and compiled. Rebuild and restart the
 server after changing the configuration in production.

@@ -1,11 +1,18 @@
 import { Implementation, McpServer } from "@modelcontextprotocol/server";
 import { ZodRawShape } from "zod/v3";
 
+import type {
+  EventMetadata,
+  EventPollHandler,
+  EventStreamHandler,
+} from "@/types/event";
 import { PromptMetadata } from "@/types/prompt";
 import { ResourceCompletions, ResourceMetadata } from "@/types/resource";
 import { ToolMetadata } from "@/types/tool";
 
 import { filterComponents } from "./component-visibility";
+import { loadEventModules, reportEventLoadIssues } from "./event-loader";
+import { addEventsToServer } from "./events";
 import { createExecutionLogger } from "./execution-logger";
 import { uIResourceRegistry } from "./ext-apps-registry";
 import { normalizeAuthorize } from "./mcp-authorization";
@@ -48,6 +55,14 @@ export type ResourceFile = {
   default: UserResourceHandler;
 };
 
+export type EventFile = {
+  metadata?: EventMetadata;
+  schema?: ZodRawShape | StandardFieldSchema;
+  payloadSchema?: ZodRawShape | StandardFieldSchema;
+  poll?: EventPollHandler;
+  stream?: EventStreamHandler;
+};
+
 export const injectedTools = INJECTED_TOOLS as Record<
   string,
   () => Promise<ToolFile>
@@ -67,6 +82,9 @@ export const injectedResources = INJECTED_RESOURCES as Record<
 export const injectedSkills =
   typeof INJECTED_SKILLS === "undefined" ? [] : (INJECTED_SKILLS ?? []);
 
+export const injectedEvents: Record<string, () => Promise<unknown>> =
+  typeof INJECTED_EVENTS === "undefined" ? {} : (INJECTED_EVENTS ?? {});
+
 export const INJECTED_CONFIG = SERVER_INFO as Implementation & {
   instructions?: string;
 };
@@ -77,7 +95,8 @@ export async function configureServer(
   server: McpServer,
   toolModules: Map<string, ToolFile>,
   promptModules: Map<string, PromptFile>,
-  resourceModules: Map<string, ResourceFile>
+  resourceModules: Map<string, ResourceFile>,
+  eventModules: Map<string, EventFile> = new Map()
 ): Promise<McpServer> {
   // Shared setup also serves STDIO and adapters that do not mount HTTP middleware.
   const middlewareModule = await INJECTED_MIDDLEWARE?.();
@@ -117,6 +136,11 @@ export async function configureServer(
         executionLogger?.registerResource,
         authorizeSkill
       );
+      addEventsToServer(
+        server,
+        filterComponents(eventModules, components),
+        authorize
+      );
     },
     authorize
   );
@@ -143,6 +167,13 @@ export async function loadResources() {
   return resourceModules;
 }
 
+export async function loadEvents() {
+  const { eventModules, skippedEvents } =
+    await loadEventModules(injectedEvents);
+  reportEventLoadIssues(skippedEvents);
+  return eventModules;
+}
+
 /** Creates the SDK server from the injected server info and cache hints. */
 export function createMcpServer(): McpServer {
   const { instructions, ...serverInfo } = INJECTED_CONFIG;
@@ -157,10 +188,19 @@ export async function createServer() {
   const toolModulesPromise = loadTools();
   const promptModulesPromise = loadPrompts();
   const resourceModulesPromise = loadResources();
-  const [toolModules, promptModules, resourceModules] = await Promise.all([
-    toolModulesPromise,
-    promptModulesPromise,
-    resourceModulesPromise,
-  ]);
-  return configureServer(server, toolModules, promptModules, resourceModules);
+  const eventModulesPromise = loadEvents();
+  const [toolModules, promptModules, resourceModules, eventModules] =
+    await Promise.all([
+      toolModulesPromise,
+      promptModulesPromise,
+      resourceModulesPromise,
+      eventModulesPromise,
+    ]);
+  return configureServer(
+    server,
+    toolModules,
+    promptModules,
+    resourceModules,
+    eventModules
+  );
 }

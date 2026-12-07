@@ -1,0 +1,129 @@
+---
+title: "MCP events: let clients poll or stream what happens on your server"
+description: "Publish event types from an MCP server with the Events extension, and serve poll and push delivery with xmcp."
+summary: "What the MCP Events extension adds, how poll and push delivery differ, and how to publish an event type from an xmcp server by adding one file."
+category: "guides"
+topic: "building"
+date: "2026-12-07"
+textureImage: "/textures/text6.png"
+ogTitle: "MCP events with xmcp"
+ogDescription: "What MCP events are, poll vs push delivery, and how to publish one from xmcp with a single file."
+---
+
+Tools answer when a client asks. Events tell a client that something happened: an order came in, a deploy failed, a message arrived. The [MCP Events extension](https://modelcontextprotocol.io/extensions/events/overview) (`io.modelcontextprotocol/events`) gives servers a standard way to publish them, so agents stop calling a "check for new orders" tool in a loop.
+
+This guide follows the repository's [events example](https://github.com/basementstudio/xmcp/tree/main/examples/events-http).
+
+## What does the Events extension add?
+
+A server lists the event types it offers with `events/list`. Each type has a name, the arguments a client can subscribe with (`inputSchema`), the shape of each occurrence (`payloadSchema`), and the delivery modes it supports.
+
+| Mode    | Method             | How it works                                                    | Fits                             |
+| ------- | ------------------ | --------------------------------------------------------------- | -------------------------------- |
+| Poll    | `events/poll`      | The client asks for events since a cursor, on its own schedule. | Serverless, Cloudflare, any HTTP |
+| Push    | `events/stream`    | One long-lived request; the server sends events as they happen. | Long-running servers and STDIO   |
+| Webhook | `events/subscribe` | The server POSTs signed events to a URL the client registers.   | Not supported in xmcp yet        |
+
+Every mode is built around a cursor: an opaque string that marks the last position the client has seen. The client stores it and sends it back, so the server can resume without remembering anything about the client.
+
+## How do I publish an event with xmcp?
+
+Add a file under `src/events`. It exports metadata, the subscription arguments, the payload shape, and a `poll` function, a `stream` function, or both:
+
+```typescript title="src/events/order-created.ts"
+import { z } from "zod";
+import type { EventMetadata, EventPollHandler, InferSchema } from "xmcp";
+
+import {
+  latestSequence,
+  ORDER_INTERVAL_MS,
+  orderAt,
+  resumeAfter,
+} from "../orders";
+
+export const metadata: EventMetadata = {
+  name: "order.created",
+  description: "Fires when a customer places an order",
+};
+
+export const schema = {
+  minTotal: z.number().nonnegative().optional(),
+};
+
+export const payloadSchema = {
+  orderId: z.string(),
+  total: z.number(),
+  currency: z.string(),
+  createdAt: z.string(),
+};
+
+export const poll: EventPollHandler<
+  InferSchema<typeof schema>,
+  InferSchema<typeof payloadSchema>
+> = ({ minTotal = 0 }, { cursor, maxEvents = 50, maxAgeMs }) => {
+  const { lastSeen, truncated } = resumeAfter(cursor, maxAgeMs);
+  const latest = latestSequence();
+  const events = [];
+  let sequence = lastSeen;
+  while (sequence < latest && events.length < maxEvents) {
+    sequence += 1;
+    const order = orderAt(sequence);
+    if (order.total >= minTotal) {
+      events.push({
+        eventId: order.orderId,
+        timestamp: order.createdAt,
+        data: order,
+      });
+    }
+  }
+  return {
+    events,
+    cursor: String(sequence),
+    truncated,
+    hasMore: sequence < latest,
+    nextPollMs: ORDER_INTERVAL_MS,
+  };
+};
+```
+
+That's all. xmcp declares the extension capability, validates the arguments against `schema`, and answers `events/list` and `events/poll`. Delivery modes come from what the file exports: `poll` adds poll delivery, `stream` adds push.
+
+## How do I add push delivery?
+
+Export `stream` as an async generator. Yield the starting position first, then each event as it happens. This excerpt is the example's `stream`. In the [full file](https://github.com/basementstudio/xmcp/blob/main/examples/events-http/src/events/order-created.ts) it sits next to the `Arguments` and `Payload` types and the `toEvent` helper, and imports `EventStreamHandler` from `xmcp` and `untilOrder` from `../orders`:
+
+```typescript
+export const stream: EventStreamHandler<Arguments, Payload> = async function* (
+  { minTotal = 0 },
+  { cursor, maxAgeMs, signal }
+) {
+  const { lastSeen, truncated } = resumeAfter(cursor, maxAgeMs);
+  yield { cursor: String(lastSeen), truncated };
+
+  let sequence = lastSeen + 1;
+  while (!signal.aborted) {
+    await untilOrder(sequence, signal);
+    if (signal.aborted) return;
+    if (orderAt(sequence).total >= minTotal) {
+      yield { ...toEvent(sequence), cursor: String(sequence) };
+    } else {
+      yield { cursor: String(sequence) };
+    }
+    sequence += 1;
+  }
+};
+```
+
+xmcp confirms the subscription with `notifications/events/active` when the generator yields its first value. It then sends each event as `notifications/events/event` and keeps the connection alive with heartbeats that carry the latest cursor. When the client disconnects, `signal` aborts and xmcp stops the generator.
+
+## Which mode should I offer?
+
+Offer `poll` whenever you can. It works on every platform, including serverless functions and Cloudflare Workers, because each request carries everything the server needs. Add `stream` when events should arrive within seconds and your server can hold a connection open per subscriber.
+
+Whichever you pick, put everything needed to resume into the cursor: an upstream message ID, an offset, a timestamp. If a cursor is too old to replay, start from what you still have and return `truncated: true`. A gap is not an error.
+
+## Next steps
+
+- Read the [Events docs](/docs/core-concepts/events) for every option, error code and the authorization policy.
+- Run the [events example](https://github.com/basementstudio/xmcp/tree/main/examples/events-http) and try the curl requests in its README.
+- See [Caching MCP listings](/blog/mcp-caching-and-subscriptions) for the other way clients learn about changes: listing cache hints and `subscriptions/listen`.

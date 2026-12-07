@@ -28,6 +28,8 @@ my-project/
 │       ├── (users)/[userId]/profile.ts
 │   └── skills/         # Optional: Agent Skills are auto-discovered here
 │       ├── release-notes/SKILL.md
+│   └── events/         # Optional: event types are auto-discovered here
+│       ├── order-created.ts
 ├── dist/               # Built output (generated)
 ├── AGENTS.md           # Guidance for coding agents
 ├── CLAUDE.md           # Points Claude Code at AGENTS.md
@@ -50,7 +52,7 @@ Projects created with `create-xmcp-app` also include `AGENTS.md` and `CLAUDE.md`
 
 The `src/` directory houses your project's implementation. xmcp follows a declarative, file-system based approach—simply create a file in the appropriate directory, and it will be automatically discovered and registered.
 
-The optional `middleware.ts` file at the root of `src/` processes HTTP requests and responses. You can customize the location of the `tools/`, `prompts/`, `resources/`, and `skills/` directories in your `xmcp.config.ts` file. See the [custom directories](/docs/configuration/custom-directories) documentation for details.
+The optional `middleware.ts` file at the root of `src/` processes HTTP requests and responses. You can customize the location of the `tools/`, `prompts/`, `resources/`, `skills/`, and `events/` directories in your `xmcp.config.ts` file. See the [custom directories](/docs/configuration/custom-directories) documentation for details.
 
 <ConceptBoxes>
   <ConceptBox
@@ -72,6 +74,11 @@ The optional `middleware.ts` file at the root of `src/` processes HTTP requests 
     title="Skills"
     description="Serve Agent Skills alongside your tools."
     href="/docs/core-concepts/skills"
+  />
+  <ConceptBox
+    title="Events"
+    description="Let clients poll or stream what happens on your server."
+    href="/docs/core-concepts/events"
   />
   <ConceptBox
     title="Middleware"

@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import {
   configureServer,
   createMcpServer,
+  loadEvents,
   loadPrompts,
   loadResources,
   loadTools,
@@ -14,15 +15,24 @@ export async function initializeMcpServer(): Promise<McpServer> {
   const toolModulesPromise = loadTools();
   const promptModulesPromise = loadPrompts();
   const resourceModulesPromise = loadResources();
-  const [toolModules, promptModules, resourceModules] = await Promise.all([
-    toolModulesPromise,
-    promptModulesPromise,
-    resourceModulesPromise,
-  ]);
+  const eventModulesPromise = loadEvents();
+  const [toolModules, promptModules, resourceModules, eventModules] =
+    await Promise.all([
+      toolModulesPromise,
+      promptModulesPromise,
+      resourceModulesPromise,
+      eventModulesPromise,
+    ]);
 
   const server = createMcpServer();
 
-  await configureServer(server, toolModules, promptModules, resourceModules);
+  await configureServer(
+    server,
+    toolModules,
+    promptModules,
+    resourceModules,
+    eventModules
+  );
 
   return server;
 }

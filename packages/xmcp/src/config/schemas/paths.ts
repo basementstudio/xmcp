@@ -9,6 +9,7 @@ const pathsConfigBaseSchema = z.object({
   prompts: z.union([z.boolean(), z.string()]).default(true),
   resources: z.union([z.boolean(), z.string()]).default(true),
   skills: z.union([z.boolean(), z.string()]).default(true),
+  events: z.union([z.boolean(), z.string()]).default(true),
 });
 
 // Input schema - all fields optional for partial configs
@@ -34,4 +35,5 @@ export const DEFAULT_PATHS = {
   prompts: "src/prompts",
   resources: "src/resources",
   skills: "src/skills",
+  events: "src/events",
 } as const;

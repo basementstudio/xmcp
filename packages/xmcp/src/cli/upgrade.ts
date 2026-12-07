@@ -289,6 +289,26 @@ export function scanProject(
     }
   }
 
+  const eventsPath = path.join(projectPath, "src", "events");
+  const exportsEventHandler =
+    /export\s+(?:async\s+)?(?:function\s*\*?\s*|const\s+)(?:poll|stream)\b/;
+  if (
+    fs.existsSync(eventsPath) &&
+    !fs
+      .readdirSync(eventsPath, { recursive: true, encoding: "utf8" })
+      .some(
+        (entry) =>
+          /\.tsx?$/.test(entry) &&
+          exportsEventHandler.test(
+            fs.readFileSync(path.join(eventsPath, entry), "utf8")
+          )
+      )
+  ) {
+    warnings.push(
+      "src/events is now loaded as MCP event types. Set paths.events to false in xmcp.config if that folder is for something else."
+    );
+  }
+
   const node = parseVersion(nodeVersion);
   if (node && compareVersions(node, parseVersion(MIN_NODE)!) < 0) {
     warnings.push(

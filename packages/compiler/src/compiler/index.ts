@@ -68,8 +68,15 @@ export interface CompileOptions {
 }
 
 export async function compile({ onBuild }: CompileOptions = {}) {
-  const { mode, toolPaths, promptPaths, resourcePaths, skillPaths, platforms } =
-    compilerContext.getContext();
+  const {
+    mode,
+    toolPaths,
+    promptPaths,
+    resourcePaths,
+    eventPaths,
+    skillPaths,
+    platforms,
+  } = compilerContext.getContext();
   const startTime = Date.now();
   let compilerStarted = false;
 
@@ -214,6 +221,34 @@ export async function compile({ onBuild }: CompileOptions = {}) {
       },
       onUnlink: async (filePath) => {
         removeWatchedPath(resourcePaths, filePath);
+        if (compilerStarted) {
+          await generateCode({ rebuildClientBundles: false });
+        }
+      },
+    });
+  }
+
+  const configuredEventsPath = getResolvedPathsConfig(xmcpConfig).events;
+  const eventsPath =
+    typeof xmcpConfig.paths?.events === "string"
+      ? isValidPath(configuredEventsPath, "events")
+      : (configuredEventsPath ?? undefined);
+
+  if (eventsPath) {
+    watcher.watch(`${eventsPath}/**/*.{ts,tsx}`, {
+      onAdd: async (filePath) => {
+        addWatchedPath(eventPaths, filePath);
+        if (compilerStarted) {
+          await generateCode({ rebuildClientBundles: false });
+        }
+      },
+      onChange: async () => {
+        if (compilerStarted) {
+          await generateCode({ rebuildClientBundles: false });
+        }
+      },
+      onUnlink: async (filePath) => {
+        removeWatchedPath(eventPaths, filePath);
         if (compilerStarted) {
           await generateCode({ rebuildClientBundles: false });
         }
