@@ -68,7 +68,6 @@
     "react-dom": "19.3.1",
     "react-error-boundary": "^6.1.6",
     "react-remove-scroll": "^2.7.2",
-    "rehype-katex": "^7.0.1",
     "remark": "^15.0.1",
     "remark-gfm": "^4.0.1",
     "remark-rehype": "^11.1.2",
