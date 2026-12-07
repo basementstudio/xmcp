@@ -17,8 +17,8 @@ function callerAttributes(ctx: McpRequestContext): SpanAttributes {
       headers?.get("user-agent"),
       ctx.authInfo?.clientId
     ),
-    "vercel.rpc.auth.outcome": ctx.authInfo ? "authorized" : "anonymous",
   };
+  if (ctx.authInfo) attributes["vercel.rpc.auth.outcome"] = "authorized";
   const revision = datedRevision(headers?.get("mcp-protocol-version"));
   if (revision) attributes["mcp.protocol.version"] = revision;
   return attributes;

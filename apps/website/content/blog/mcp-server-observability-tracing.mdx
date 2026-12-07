@@ -6,6 +6,7 @@ category: "guides"
 topic: "production"
 date: "2026-11-17"
 unlisted: true
+lastModified: "2026-12-07"
 ogTitle: "MCP server observability"
 ogDescription: "Structured execution logs in xmcp, correlated with W3C trace context."
 ---
@@ -143,7 +144,7 @@ Send the request above from another terminal, then open `execution.log`. Call th
 
 ### Does xmcp create OpenTelemetry spans?
 
-No. Execution logs carry the incoming trace and parent IDs so they correlate with your traces, but xmcp does not create spans or configure an exporter. Use your own OpenTelemetry setup for spans.
+Over HTTP, yes, once your app registers an OpenTelemetry tracer provider: xmcp then writes one server span per MCP message, which Vercel uses for its [MCP observability](/docs/deployment/vercel#mcp-observability) tab. xmcp never configures an exporter itself. Execution logs are separate: they don't create spans, and they carry the incoming trace and parent IDs so they correlate with your traces.
 
 ### Do execution logs work over STDIO?
 

@@ -71,6 +71,6 @@ Execution logs exclude arguments, results, raw resource URIs, error stacks, orig
 
 Valid incoming [W3C trace context](https://www.w3.org/TR/trace-context/) contributes only trace and parent identifiers. xmcp reads `traceparent` from the request's MCP `params._meta`, which works on HTTP and STDIO, and falls back to the HTTP `traceparent` header when `_meta` has no valid value. These IDs are caller-supplied correlation data, not authentication. No baggage or tracestate is logged. Browser clients sending the `traceparent` header must include it in their configured CORS allowed headers.
 
-These events do not create OpenTelemetry spans, configure an exporter, or enable MCP protocol log notifications. `getRequestContext().log()` retains its existing behavior.
+These events do not create OpenTelemetry spans, configure an exporter, or enable MCP protocol log notifications. `getRequestContext().log()` retains its existing behavior. For OpenTelemetry spans per MCP message over HTTP, see [MCP observability](/docs/deployment/vercel#mcp-observability).
 
 See the runnable [execution observability example](https://github.com/basementstudio/xmcp/tree/main/examples/execution-observability) for HTTP and STDIO configurations and a failing tool.
