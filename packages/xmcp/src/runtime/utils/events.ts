@@ -26,6 +26,12 @@ import {
   withRequestContext,
 } from "../contexts/request-context";
 import { toMcpMetadata } from "./component-metadata";
+import {
+  assertNameHeader,
+  assertParamHeaders,
+  findParamHeaderDeclarations,
+  type ParamHeaderDeclaration,
+} from "./event-headers";
 import { canStreamEvents } from "./event-loader";
 import { paginate } from "./offset-cursor";
 import {
@@ -85,6 +91,7 @@ interface EventDefinition {
   name: string;
   metadata: McpEventMetadata;
   descriptor: Record<string, unknown>;
+  paramHeaders: ParamHeaderDeclaration[];
   validateArguments: (value: unknown) => Promise<Record<string, unknown>>;
   poll?: EventPollHandler;
   stream?: EventStreamHandler;
@@ -139,16 +146,19 @@ function toEventDefinition(
     ...(_meta === undefined ? {} : { _meta: Object.freeze({ ..._meta }) }),
   });
 
+  const inputJsonSchema = inputSchema["~standard"].jsonSchema.input({
+    target: JSON_SCHEMA_TARGET,
+  });
+
   return {
     name,
     metadata,
+    paramHeaders: findParamHeaderDeclarations(name, inputJsonSchema),
     descriptor: {
       name,
       ...(description === undefined ? {} : { description }),
       delivery,
-      inputSchema: inputSchema["~standard"].jsonSchema.input({
-        target: JSON_SCHEMA_TARGET,
-      }),
+      inputSchema: inputJsonSchema,
       payloadSchema: payloadSchema["~standard"].jsonSchema.output({
         target: JSON_SCHEMA_TARGET,
       }),
@@ -379,8 +389,14 @@ export function addEventsToServer(
 
   const resolveSubscription = async (
     method: SubscriptionMethod,
-    params: SubscriptionParams
+    params: SubscriptionParams,
+    ctx: ServerContext
   ) => {
+    const headers =
+      ctx.mcpReq.envelope === undefined
+        ? undefined
+        : getRequestContext().http?.headers;
+    if (headers) assertNameHeader(headers, params.name);
     const definition = definitionsByName.get(params.name);
     const rawArguments = params.arguments ?? {};
     const context = authorizationContext(method, {
@@ -389,6 +405,9 @@ export function addEventsToServer(
     });
     if (!definition || !(await isAllowed(definition, context, "subscribe"))) {
       throw eventNotFound(params.name);
+    }
+    if (headers) {
+      assertParamHeaders(headers, rawArguments, definition.paramHeaders);
     }
     const args = await definition.validateArguments(rawArguments);
     return { definition, args };
@@ -432,7 +451,8 @@ export function addEventsToServer(
       withRequestContext(ctx, resolveToolClientInfo(ctx), async () => {
         const { definition, args } = await resolveSubscription(
           "events/poll",
-          params
+          params,
+          ctx
         );
         if (!definition.poll)
           throw deliveryUnsupported(definition.name, "poll");
@@ -463,7 +483,8 @@ export function addEventsToServer(
       withRequestContext(ctx, resolveToolClientInfo(ctx), async () => {
         const { definition, args } = await resolveSubscription(
           "events/stream",
-          params
+          params,
+          ctx
         );
         if (!definition.stream) {
           throw deliveryUnsupported(definition.name, "push");
