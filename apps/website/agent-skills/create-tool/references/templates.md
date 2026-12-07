@@ -7,6 +7,7 @@ This file contains detailed code templates for creating xmcp tools. Use these pa
 ## Schema Patterns
 
 ### Simple Schema
+
 ```typescript
 import { z } from "zod";
 import { type InferSchema, type ToolMetadata } from "xmcp";
@@ -17,6 +18,7 @@ export const schema = {
 ```
 
 ### Schema with Validation
+
 ```typescript
 export const schema = {
   input: z
@@ -24,25 +26,20 @@ export const schema = {
     .min(1, "Input is required")
     .max(1000, "Input too long")
     .describe("The input text to process"),
-  count: z
-    .number()
-    .int()
-    .positive()
-    .default(10)
-    .describe("Number of results"),
+  count: z.number().int().positive().default(10).describe("Number of results"),
 };
 ```
 
 ### Schema with Enum
+
 ```typescript
 export const schema = {
-  format: z
-    .enum(["json", "csv", "xml"])
-    .describe("Output format"),
+  format: z.enum(["json", "csv", "xml"]).describe("Output format"),
 };
 ```
 
 ### Schema with Optional Fields
+
 ```typescript
 export const schema = {
   query: z.string().describe("Search query"),
@@ -52,13 +49,47 @@ export const schema = {
 ```
 
 ### Schema with Object
+
 ```typescript
 export const schema = {
-  config: z.object({
-    enabled: z.boolean(),
-    threshold: z.number(),
-  }).describe("Configuration object"),
+  config: z
+    .object({
+      enabled: z.boolean(),
+      threshold: z.number(),
+    })
+    .describe("Configuration object"),
 };
+```
+
+### Complete Object Schema
+
+Use a full `z.object(...)` when the input needs cross-field refinements. Tool inputs must be objects.
+
+```typescript
+export const schema = z
+  .object({
+    minPrice: z.number().describe("Lowest price to include"),
+    maxPrice: z.number().describe("Highest price to include"),
+  })
+  .refine(({ minPrice, maxPrice }) => minPrice <= maxPrice, {
+    message: "minPrice must not exceed maxPrice",
+  });
+```
+
+### Inferred Schema (opt-in)
+
+With `experimental: { inferToolSchemas: true }` in `xmcp.config.ts`, omit `schema` and type the handler parameter. JSDoc becomes the descriptions.
+
+```typescript
+/** Greet the user. */
+export default function greet({
+  name,
+}: {
+  /** The name of the person to greet. */
+  name: string;
+}) {
+  return `Hello, ${name}!`;
+}
 ```
 
 ---
@@ -66,6 +97,7 @@ export const schema = {
 ## Metadata Patterns
 
 ### Basic Metadata
+
 ```typescript
 export const metadata: ToolMetadata = {
   name: "my-tool",
@@ -74,6 +106,7 @@ export const metadata: ToolMetadata = {
 ```
 
 ### Minimal Tool (No Metadata)
+
 ```typescript
 import { z } from "zod";
 import { type InferSchema } from "xmcp";
@@ -82,7 +115,7 @@ export const schema = {
   name: z.string().describe("The name to greet"),
 };
 
-// Metadata is optional - tool name defaults to filename
+// Metadata is optional - tool name defaults to filename, description to a placeholder
 export default function handler({ name }: InferSchema<typeof schema>) {
   return `Hello, ${name}!`;
 }
@@ -90,55 +123,48 @@ export default function handler({ name }: InferSchema<typeof schema>) {
 
 **Note:** When metadata is omitted, xmcp uses the filename as the tool name.
 
+### Metadata with Tags and Availability
+
+```typescript
+export const metadata: ToolMetadata = {
+  name: "purge-cache",
+  description: "Purge the CDN cache",
+  tags: ["internal"], // Exposed as _meta["xmcp/tags"]; filter with `components` in xmcp.config.ts
+  enabled: true, // Set false to skip registration
+};
+```
+
 ### Metadata with Annotations
+
 ```typescript
 export const metadata: ToolMetadata = {
   name: "my-tool",
   description: "Brief description of what this tool does",
   annotations: {
-    title: "My Tool",           // Human-readable title
-    readOnlyHint: true,         // Doesn't modify environment
-    destructiveHint: false,     // Doesn't delete/modify data
-    idempotentHint: true,       // Repeated calls = same result
-    openWorldHint: false,       // Doesn't interact with external world
-  },
-};
-```
-
-### Metadata with OpenAI Widget Support
-```typescript
-export const metadata: ToolMetadata = {
-  name: "my-widget",
-  description: "Interactive widget tool",
-  annotations: {
-    title: "My Widget",
-    readOnlyHint: true,
-  },
-  _meta: {
-    openai: {
-      toolInvocation: {
-        invoking: "Loading widget...",    // Max 64 chars
-        invoked: "Widget ready!",         // Max 64 chars
-      },
-      widgetAccessible: true,             // Enables widget-to-tool communication
-      resultCanProduceWidget: true,       // For React/HTML widgets
-    },
+    title: "My Tool", // Human-readable title
+    readOnlyHint: true, // Doesn't modify environment
+    destructiveHint: false, // Doesn't delete/modify data
+    idempotentHint: true, // Repeated calls = same result
+    openWorldHint: false, // Doesn't interact with external world
   },
 };
 ```
 
 ### Metadata with MCP Apps UI Support
+
+React (`.tsx`) tools become MCP Apps widgets automatically. A `.ts` tool becomes a widget only when it sets `_meta.ui` (an empty `ui: {}` is enough). xmcp generates the `ui://app/{tool-name}.html` resource for you.
+
 ```typescript
 export const metadata: ToolMetadata = {
-  name: "my-tool",
+  name: "my-widget",
   description: "Tool with UI metadata",
   _meta: {
     ui: {
-      toolInvocation: {
-        invoking: "Processing...",
-        invoked: "Complete!",
+      csp: {
+        connectDomains: ["https://api.example.com"], // fetch/XHR/WebSocket
+        resourceDomains: ["https://cdn.example.com"], // scripts, styles, images, fonts
       },
-      widgetAccessible: true,
+      prefersBorder: true,
     },
   },
 };
@@ -202,7 +228,7 @@ export default async function handler({ query }: InferSchema<typeof schema>) {
 }
 ```
 
-### Template C: Standard Handler (Structured Content)
+### Template C: Standard Handler (Structured Output)
 
 Best for: Returning typed data that clients can parse
 
@@ -214,6 +240,11 @@ export const schema = {
   city: z.string().describe("City name"),
 };
 
+export const outputSchema = {
+  temperature: z.number().describe("Temperature in Celsius"),
+  conditions: z.string().describe("Weather conditions"),
+};
+
 export const metadata: ToolMetadata = {
   name: "get-weather",
   description: "Get weather data for a city",
@@ -222,9 +253,16 @@ export const metadata: ToolMetadata = {
 export default async function handler({ city }: InferSchema<typeof schema>) {
   const weather = await fetchWeather(city);
 
-  return JSON.stringify(weather);
+  return {
+    structuredContent: {
+      temperature: weather.temperature,
+      conditions: weather.conditions,
+    },
+  };
 }
 ```
+
+`structuredContent` must match `outputSchema`; undeclared keys are rejected. xmcp adds a JSON text fallback when you return no `content`. With `outputSchema` declared you can also return the plain object directly. `outputSchema` may be a complete Zod schema (for example `z.array(...)`) for non-object output.
 
 ### Template D: Template Literal (HTML Widget)
 
@@ -237,12 +275,10 @@ export const metadata: ToolMetadata = {
   name: "show-map",
   description: "Display an interactive map",
   _meta: {
-    openai: {
-      toolInvocation: {
-        invoking: "Loading map...",
-        invoked: "Map ready!",
+    ui: {
+      csp: {
+        resourceDomains: ["https://cdn.example.com"],
       },
-      resultCanProduceWidget: true,
     },
   },
 };
@@ -250,11 +286,13 @@ export const metadata: ToolMetadata = {
 export default async function handler() {
   return `
     <div id="map-root" style="width: 100%; height: 400px;"></div>
-    <link rel="stylesheet" href="{{MAP_WIDGET_CSS_URL}}">
-    <script type="module" src="{{MAP_WIDGET_JS_URL}}"></script>
+    <link rel="stylesheet" href="https://cdn.example.com/map-widget.css">
+    <script type="module" src="https://cdn.example.com/map-widget.js"></script>
   `.trim();
 }
 ```
+
+`_meta.ui` is what makes this a widget; without it the HTML is returned as plain text. xmcp calls the handler without arguments to build the widget HTML, so don't depend on tool inputs here.
 
 ### Template E: React Component
 
@@ -274,16 +312,6 @@ export const schema = {
 export const metadata: ToolMetadata = {
   name: "counter",
   description: "Interactive counter widget",
-  _meta: {
-    openai: {
-      toolInvocation: {
-        invoking: "Loading counter...",
-        invoked: "Counter ready!",
-      },
-      widgetAccessible: true,
-      resultCanProduceWidget: true,
-    },
-  },
 };
 
 export default function handler({ initialValue }: InferSchema<typeof schema>) {
@@ -299,6 +327,8 @@ export default function handler({ initialValue }: InferSchema<typeof schema>) {
   );
 }
 ```
+
+React tools receive the tool arguments as props and need no `_meta` to render as MCP Apps widgets. Add `_meta.ui` only for CSP or rendering hints. Requires `react` and `react-dom` installed and `"jsx": "react-jsx"` in `tsconfig.json`.
 
 ### Template F: No Parameters
 
@@ -326,7 +356,11 @@ Best for: Tools that need authentication or request context
 
 ```typescript
 import { z } from "zod";
-import { type InferSchema, type ToolMetadata, type ToolExtraArguments } from "xmcp";
+import {
+  type InferSchema,
+  type ToolMetadata,
+  type ToolExtraArguments,
+} from "xmcp";
 
 export const schema = {
   resourceId: z.string().describe("Resource to access"),
@@ -352,10 +386,13 @@ export default async function handler(
   const { sessionId, requestId, signal } = extra;
 
   // Fetch with abort support
-  const response = await fetch(`/api/resource/${resourceId}`, {
-    headers: { Authorization: `Bearer ${token}` },
-    signal,
-  });
+  const response = await fetch(
+    `https://api.example.com/resources/${resourceId}`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+      signal,
+    }
+  );
 
   return await response.text();
 }
@@ -366,12 +403,14 @@ export default async function handler(
 ## Return Value Patterns
 
 ### Simple String (Preferred for readability)
+
 ```typescript
 return `Result: ${value}`;
 return JSON.stringify(data, null, 2);
 ```
 
 ### Error Response
+
 ```typescript
 return {
   content: [{ type: "text", text: "Error: Something went wrong" }],
@@ -379,12 +418,32 @@ return {
 };
 ```
 
-### HTML String (Auto-wrapped as widget)
+### Structured Content
+
+```typescript
+return {
+  structuredContent: { items: results },
+};
+```
+
+### Media Content
+
+```typescript
+import { image } from "xmcp";
+
+return {
+  content: [{ type: "text", text: "Chart:" }, image(pngBytes, "image/png")],
+};
+```
+
+### HTML String (widget only when `_meta.ui` is set)
+
 ```typescript
 return `<div>HTML content</div>`;
 ```
 
 ### JSX (React handlers only)
+
 ```tsx
 return <MyComponent prop={value} />;
 ```
@@ -400,6 +459,9 @@ import {
   type ToolExtraArguments,
   type InferSchema,
 } from "xmcp";
+
+// Content helpers
+import { image, audio, embeddedResource } from "xmcp";
 
 // Zod for schemas
 import { z } from "zod";

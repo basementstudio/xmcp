@@ -181,6 +181,8 @@ const nextConfig: NextConfig = {
               '</llms.txt>; rel="service-desc"; type="text/plain"',
               '</llms-full.txt>; rel="describedby"; type="text/plain"',
               '</index.md>; rel="alternate"; type="text/markdown"',
+              '</.well-known/ai-catalog.json>; rel="ai-catalog"; type="application/ai-catalog+json"',
+              '</.well-known/agent-skills/index.json>; rel="describedby"; type="application/json"',
             ].join(", "),
           },
         ],

@@ -211,7 +211,7 @@ npx @xmcp-dev/cli create prompt review-code
 Defaults:
 
 - tools -> `src/tools`
-- resources -> `src/resources`
+- resources -> `src/resources/(app)` unless the name or `--dir` already has a `(scheme)` folder
 - prompts -> `src/prompts`
 
 Notes:

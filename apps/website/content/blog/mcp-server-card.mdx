@@ -1,14 +1,15 @@
 ---
 title: "MCP Server Cards: make your server discoverable"
-description: "What an MCP Server Card at /.well-known/mcp/server-card.json contains, and how xmcp serves one for discovery."
+description: "What an MCP Server Card contains, where it is served, and how xmcp publishes one for discovery."
 summary: "What an MCP Server Card is, what goes in it, how it differs from server/discover, and how to publish one with xmcp."
 category: "guides"
 topic: "building"
 date: "2026-11-17"
+lastModified: "2026-12-07"
 unlisted: true
 ---
 
-An MCP Server Card is a small JSON document served at `/.well-known/mcp/server-card.json`. It describes an MCP server, its name, version, and the URL of its MCP endpoint, so a discovery tool can find the server from its domain and set up a connection without anyone pasting a URL. xmcp's HTTP server publishes one automatically from your config.
+An MCP Server Card is a small JSON document served next to the MCP endpoint at `/mcp/server-card`, and by xmcp also at `/.well-known/mcp/server-card.json`. It describes an MCP server, its name, version, and the URL of its MCP endpoint, so a discovery tool can find the server from its domain and set up a connection without anyone pasting a URL. xmcp's HTTP server publishes one automatically from your config.
 
 This guide follows the repository's [server card example](https://github.com/basementstudio/xmcp/tree/main/examples/server-card).
 
@@ -66,14 +67,14 @@ export default {
 Fetch it:
 
 ```bash
-curl http://localhost:3001/.well-known/mcp/server-card.json
+curl http://localhost:3001/mcp/server-card
 ```
 
-The response has the content type `application/mcp-server-card+json`, can be cached for an hour, and allows any origin to read it, so a browser-based tool can fetch it too.
+The same card is also served at `/.well-known/mcp/server-card.json`. The response has the content type `application/mcp-server-card+json`, can be cached for an hour, and allows any origin to read it, so a browser-based tool can fetch it too.
 
 With the Next.js adapter the route is not created for you. Add it in one file:
 
-```typescript title="app/.well-known/mcp/server-card.json/route.ts"
+```typescript title="app/mcp/server-card/route.ts"
 import { serverCardHandler } from "@xmcp/adapter";
 export { serverCardHandler as GET };
 ```
@@ -152,7 +153,7 @@ Set `version` in your project's `package.json`. xmcp reads it at build time.
 
 ### Can I change the path?
 
-No. The path `/.well-known/mcp/server-card.json` is what discovery tools look for.
+No. xmcp serves the card at `<endpoint>/server-card`, the location SEP-2127 recommends, and at `/.well-known/mcp/server-card.json`, which discovery scanners check. Changing `http.endpoint` moves the first path with it.
 
 ## Next steps
 

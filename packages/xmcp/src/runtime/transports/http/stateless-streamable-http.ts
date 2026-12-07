@@ -23,6 +23,12 @@ import { extractClientInfoFromMessages } from "@/runtime/utils/client-info";
 import { findAvailablePort } from "@/runtime/utils/port-utils";
 import { resolveRequestOrigin } from "@/runtime/utils/request-origin";
 import {
+  buildServerCard,
+  endpointServerCardPath,
+  SERVER_CARD_HEADERS,
+  WELL_KNOWN_SERVER_CARD_PATH,
+} from "@/runtime/utils/server-card";
+import {
   extractToolNamesFromRequest,
   storeToolNamesOnRequestHeaders,
 } from "@/runtime/utils/request-tool-names";
@@ -173,43 +179,29 @@ export class StatelessStreamableHTTPTransport {
   }
 
   /**
-   * Serves an MCP Server Card at /.well-known/mcp/server-card.json.
-   * Enables agent discovery clients to auto-configure connections to this server.
+   * Serves an MCP Server Card at the SEP-2127 location `<endpoint>/server-card`
+   * and at `/.well-known/mcp/server-card.json`, which discovery scanners check.
    */
   private setupMcpServerCardRoute(): void {
     this.app.get(
-      "/.well-known/mcp/server-card.json",
+      [endpointServerCardPath(this.endpoint), WELL_KNOWN_SERVER_CARD_PATH],
       (req: Request, res: Response) => {
         const origin = resolveRequestOrigin({
           forwardedProto: req.headers["x-forwarded-proto"],
           protocol: req.protocol,
           host: req.get("host"),
         });
-        const hostname = new URL(origin).hostname;
-        const reversedName = hostname.split(".").reverse().join(".");
-        const card: Record<string, unknown> = {
-          $schema:
-            "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
-          name: `${reversedName}/mcp`,
-          version: SERVER_INFO.version,
-          description: this.options.template?.description,
-          title: this.options.template?.name,
-          remotes: [
-            {
-              type: "streamable-http",
-              url: `${origin}${this.endpoint}`,
-            },
-          ],
-        };
-        if (this.options.template?.icons?.length) {
-          card.icons = this.options.template.icons;
+        for (const [name, value] of Object.entries(SERVER_CARD_HEADERS)) {
+          res.setHeader(name, value);
         }
-        res
-          .setHeader("Content-Type", "application/mcp-server-card+json")
-          .setHeader("Cache-Control", "public, max-age=3600, must-revalidate")
-          .setHeader("Access-Control-Allow-Origin", "*")
-          .setHeader("Vary", "Host, X-Forwarded-Proto")
-          .json(card);
+        res.setHeader("Vary", "Host, X-Forwarded-Proto").json(
+          buildServerCard({
+            origin,
+            endpoint: this.endpoint,
+            version: SERVER_INFO.version,
+            template: this.options.template,
+          })
+        );
       }
     );
   }

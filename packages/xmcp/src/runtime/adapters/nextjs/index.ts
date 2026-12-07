@@ -6,6 +6,10 @@ import { httpRequestContextProvider } from "@/runtime/contexts/http-request-cont
 import { setHttpRequestContext } from "@/runtime/contexts/http-request-context";
 import { withMcpSpans } from "@/runtime/otel";
 import { extractClientInfoFromMessages } from "@/runtime/utils/client-info";
+import {
+  buildServerCard,
+  SERVER_CARD_HEADERS,
+} from "@/runtime/utils/server-card";
 
 import { initializeMcpServer } from "./handler/server-lifecycle";
 
@@ -67,40 +71,21 @@ export {
 } from "./auth";
 
 /**
- * MCP Server Card handler for Next.js route files (SEP-1649).
- * Serves server identity and transport metadata at `/.well-known/mcp/server-card.json`,
- * enabling agent discovery clients to auto-configure connections.
+ * MCP Server Card handler for Next.js route files (SEP-2127).
+ * Mount it at `<endpoint>/server-card`, the recommended location, and
+ * optionally at `/.well-known/mcp/server-card.json` for discovery scanners.
  *
  * @example
- * // app/.well-known/mcp/server-card.json/route.ts
+ * // app/mcp/server-card/route.ts
  * import { serverCardHandler } from "@xmcp/adapter";
  * export { serverCardHandler as GET };
  */
 export function serverCardHandler(request: Request): Response {
-  const url = new URL(request.url);
-  const reversedName = url.hostname.split(".").reverse().join(".");
-  const card: Record<string, unknown> = {
-    $schema:
-      "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
-    name: `${reversedName}/mcp`,
+  const card = buildServerCard({
+    origin: new URL(request.url).origin,
+    endpoint: HTTP_CONFIG.endpoint,
     version: SERVER_INFO.version,
-    description: TEMPLATE_CONFIG.description,
-    title: TEMPLATE_CONFIG.name,
-    remotes: [
-      {
-        type: "streamable-http",
-        url: `${url.origin}${HTTP_CONFIG.endpoint}`,
-      },
-    ],
-  };
-  if (TEMPLATE_CONFIG.icons?.length) {
-    card.icons = TEMPLATE_CONFIG.icons;
-  }
-  return Response.json(card, {
-    headers: {
-      "Content-Type": "application/mcp-server-card+json",
-      "Cache-Control": "public, max-age=3600, must-revalidate",
-      "Access-Control-Allow-Origin": "*",
-    },
+    template: TEMPLATE_CONFIG,
   });
+  return Response.json(card, { headers: SERVER_CARD_HEADERS });
 }

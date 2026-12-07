@@ -2,8 +2,9 @@
 title: "xmcp MCP server"
 metadataTitle: "xmcp Documentation MCP Server for Coding Agents | xmcp Documentation"
 publishedAt: "2025-12-27"
-summary: "Connect AI coding agents to the xmcp documentation MCP server for real-time answers about features, configuration, and best practices."
-description: "Connect coding agents to xmcp's documentation MCP server to get real-time answers about xmcp features, configuration, and best practices."
+lastModified: "2026-12-07"
+summary: "Connect AI coding agents to the xmcp documentation MCP server for real-time answers about features, configuration, and best practices, plus the xmcp Agent Skills for building MCP servers."
+description: "Connect coding agents to xmcp's documentation MCP server to get real-time answers about xmcp features, configuration, and best practices, and to load the xmcp Agent Skills."
 displayTitle: "xmcp MCP server setup guide for agents"
 ---
 
@@ -28,17 +29,29 @@ For clients not listed above, you can use the following connection method.
 
 ## Available tools
 
-The server exposes three read-only tools that agents use automatically:
+The server exposes five read-only tools that agents use automatically:
 
-| Tool         | Use it to                                                         |
-| ------------ | ----------------------------------------------------------------- |
-| `search`     | Find pages that answer a question                                 |
-| `list-pages` | Browse every page by section, with its id, title, and description |
-| `get-page`   | Read one page as markdown by its id                               |
+| Tool          | Use it to                                                         |
+| ------------- | ----------------------------------------------------------------- |
+| `search`      | Find pages that answer a question                                 |
+| `list-pages`  | Browse every page by section, with its id, title, and description |
+| `get-page`    | Read one page as markdown by its id                               |
+| `list-skills` | List the xmcp Agent Skills with their descriptions                |
+| `get-skill`   | Read a skill's `SKILL.md`, or a reference file it links to        |
 
 Page ids look like `configuration/transports`. `search` also accepts an `id` and returns that page, so existing setups keep working.
 
 The server describes itself at [`/.well-known/mcp/server-card.json`](https://xmcp.dev/.well-known/mcp/server-card.json), so discovery tools can find the endpoint from the domain.
+
+## Agent Skills
+
+The server publishes the xmcp [Agent Skills](https://agentskills.io/) for building MCP servers: `mcp-server-design`, `create-tool`, `resource-design`, `prompt-design`, and `widget-design`. They ship with every site deploy, so agents always read the current version.
+
+There are three ways to load them:
+
+- **MCP Skills extension**: clients that support [`io.modelcontextprotocol/skills`](https://modelcontextprotocol.io/extensions/skills) find them through `skills/list` and read them as `skill://<name>/SKILL.md` resources. See [Skills](/docs/core-concepts/skills).
+- **Tools**: any other client calls `list-skills` and `get-skill`.
+- **HTTP**: the [Agent Skills discovery index](https://xmcp.dev/.well-known/agent-skills/index.json) lists every skill with its URL and digest, for tools that install skills from a domain.
 
 ## Example usage
 
@@ -47,6 +60,7 @@ Once connected, just ask your agent about xmcp:
 - "How do I configure xmcp for Next.js?"
 - "What transport options does xmcp support?"
 - "How do I create a tool with authentication?"
+- "Use the create-tool skill to add a weather tool"
 
 The agent will search the docs and provide accurate answers with code examples.
 

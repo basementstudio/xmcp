@@ -902,7 +902,7 @@ xmcp create prompt my-prompt
 Each command creates a starter file in the default directory for that primitive:
 
 - `xmcp create tool my-tool` → `src/tools/my-tool.ts`
-- `xmcp create resource my-resource` → `src/resources/my-resource.ts`
+- `xmcp create resource my-resource` → `src/resources/(app)/my-resource.ts`
 - `xmcp create prompt my-prompt` → `src/prompts/my-prompt.ts`
 
 The generated file already includes the basic exports you need to continue:
@@ -910,5 +910,7 @@ The generated file already includes the basic exports you need to continue:
 - tools: `schema`, `metadata`, and a default function
 - resources: `metadata` and a default function
 - prompts: `schema`, `metadata`, and a default function
+
+Resources need a `(scheme)` folder to be registered, so a resource name without one goes under `(app)` and is served as `app://my-resource`. Pass the scheme in the name to pick your own, for example `xmcp create resource "(config)/settings"` for `config://settings`.
 
 So instead of starting from an empty file, you get a ready-to-edit template with placeholder descriptions and example return values.
