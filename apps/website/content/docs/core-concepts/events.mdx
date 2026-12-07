@@ -106,7 +106,7 @@ export const stream: EventStreamHandler<Arguments, Payload> = async function* (
 
 - `metadata.name` is the event type name. It defaults to the file name without its extension. `description`, `tags`, `enabled` and `_meta` work as they do for tools.
 - `schema` describes the subscription arguments and becomes the event's `inputSchema`. Arguments are validated before your function runs.
-- `payloadSchema` describes `data` and becomes the event's `payloadSchema`.
+- `payloadSchema` describes `data` and becomes the event's `payloadSchema`. It is published for clients and typed through `InferSchema`, but xmcp does not validate the data your functions return against it.
 - `poll`, `stream` or both decide the delivery modes the event advertises.
 
 Both forms of schema that [tools](/docs/core-concepts/tools) accept work here: a `{ field: schema }` map or a complete object schema.

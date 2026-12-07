@@ -309,7 +309,10 @@ async function streamEvents(
 
     try {
       while (!signal.aborted) {
-        const next = await nextItem();
+        const next = await nextItem().catch((error: unknown) => {
+          finished = true;
+          throw error;
+        });
         if (next.done) {
           finished = !signal.aborted;
           break;
@@ -317,7 +320,6 @@ async function streamEvents(
         await deliver(next.value);
       }
     } catch (error) {
-      finished = true;
       if (!signal.aborted) {
         await send("notifications/events/terminated", {
           error: toErrorObject(error),

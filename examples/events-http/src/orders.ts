@@ -45,14 +45,12 @@ export function untilOrder(sequence: number, signal: AbortSignal) {
   const delay = sequence * ORDER_INTERVAL_MS - Date.now();
   return new Promise<void>((resolve) => {
     if (delay <= 0 || signal.aborted) return resolve();
-    const timer = setTimeout(resolve, delay);
-    signal.addEventListener(
-      "abort",
-      () => {
-        clearTimeout(timer);
-        resolve();
-      },
-      { once: true }
-    );
+    const finish = () => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", finish);
+      resolve();
+    };
+    const timer = setTimeout(finish, delay);
+    signal.addEventListener("abort", finish, { once: true });
   });
 }
