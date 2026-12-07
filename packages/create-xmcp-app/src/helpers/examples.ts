@@ -1,7 +1,5 @@
 /* eslint-disable import/no-extraneous-dependencies */
-import { Readable } from "node:stream";
 import { posix, sep } from "node:path";
-import { pipeline } from "node:stream/promises";
 import { x } from "tar";
 import chalk from "chalk";
 
@@ -56,46 +54,46 @@ async function downloadTarStream(url: string) {
     );
   }
 
-  return Readable.fromWeb(res.body as import("stream/web").ReadableStream);
+  return res.body;
 }
 
 export async function downloadAndExtractRepo(root: string, filePath: string) {
   let rootPath: string | null = null;
   const tarballUrl = `https://codeload.github.com/${DEFAULT_REPO.username}/${DEFAULT_REPO.name}/tar.gz/${DEFAULT_REPO.branch}`;
 
-  await pipeline(
-    await downloadTarStream(tarballUrl),
-    x({
-      cwd: root,
-      strip:
-        1 + // tarball root
-        (filePath ? filePath.split("/").length : 0),
-      filter: (p: string) => {
-        // Convert Windows path separators to POSIX style
-        const posixPath = p.split(sep).join(posix.sep);
+  // tar 8 reads the archive from `input` and returns a promise; it detects
+  // the gzip compression itself.
+  await x({
+    input: await downloadTarStream(tarballUrl),
+    cwd: root,
+    strip:
+      1 + // tarball root
+      (filePath ? filePath.split("/").length : 0),
+    filter: (p: string) => {
+      // Convert Windows path separators to POSIX style
+      const posixPath = p.split(sep).join(posix.sep);
 
-        // Determine the unpacked root path dynamically instead of hardcoding to the fetched repo's name / branch.
-        // This avoids issues when the repo is renamed or the branch changes.
-        if (rootPath === null) {
-          const pathSegments = posixPath.split(posix.sep);
-          rootPath = pathSegments.length ? pathSegments[0] : null;
-        }
+      // Determine the unpacked root path dynamically instead of hardcoding to the fetched repo's name / branch.
+      // This avoids issues when the repo is renamed or the branch changes.
+      if (rootPath === null) {
+        const pathSegments = posixPath.split(posix.sep);
+        rootPath = pathSegments.length ? pathSegments[0] : null;
+      }
 
-        const prefix = `${rootPath}/${filePath ? `${filePath}/` : ""}`;
-        const inExamplePath = posixPath.startsWith(prefix);
-        if (!inExamplePath) return false;
+      const prefix = `${rootPath}/${filePath ? `${filePath}/` : ""}`;
+      const inExamplePath = posixPath.startsWith(prefix);
+      if (!inExamplePath) return false;
 
-        const relativePath = posixPath.slice(prefix.length);
+      const relativePath = posixPath.slice(prefix.length);
 
-        // Ignore example metadata folders
-        if (relativePath === ".config" || relativePath.startsWith(".config/")) {
-          return false;
-        }
+      // Ignore example metadata folders
+      if (relativePath === ".config" || relativePath.startsWith(".config/")) {
+        return false;
+      }
 
-        return true;
-      },
-    })
-  );
+      return true;
+    },
+  });
 }
 
 export async function downloadAndExtractExample(root: string, name: string) {
