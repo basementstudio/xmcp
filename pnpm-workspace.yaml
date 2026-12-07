@@ -18,7 +18,7 @@ catalog:
   # Shared dependencies across workspace
   typescript: ^5.8.3
   "@types/node": ^22
-  zod: ^3.25.76
+  zod: ^4.6.7
 
   # Framework specific dependencies
   "@modelcontextprotocol/sdk": ^1.32.0

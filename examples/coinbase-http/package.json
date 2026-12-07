@@ -8,7 +8,7 @@
     "buyer": "node --env-file=.env --import tsx buyer.ts"
   },
   "dependencies": {
-    "@coinbase/cdp-sdk": "^1.62.0",
+    "@coinbase/cdp-sdk": "^1.64.0",
     "@modelcontextprotocol/client": "^2.4.0",
     "@x402/core": "^2.31.0",
     "@x402/evm": "^2.31.0",
