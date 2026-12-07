@@ -4,6 +4,7 @@ import { getTemplates } from "../templates/utils/content";
 import { FAQ_ITEMS } from "../../content/faq";
 import { listLLMSections } from "../../lib/llm-sections";
 import { estimateTokens } from "../../lib/estimate-tokens";
+import { listSkills } from "../../lib/agent-skills";
 
 export const revalidate = false;
 
@@ -57,6 +58,18 @@ export async function GET() {
       "Designed with DX in mind, it simplifies setup and removes friction in just one command — " +
       "making it easy to build & deploy AI tools on top of the Model Context Protocol ecosystem."
   );
+  scanned.push("## MCP server and Agent Skills");
+  scanned.push(
+    [
+      "- [xmcp docs MCP server](/mcp): Streamable HTTP MCP server with tools to search the docs and read the Agent Skills. Setup: [xmcp MCP server](/docs/guides/xmcp-mcp-server)",
+      "- [Agent Skills index](/.well-known/agent-skills/index.json): every xmcp Agent Skill with its URL and digest",
+      ...listSkills().map(
+        (skill) =>
+          `- [${skill.name}](/.well-known/agent-skills/${skill.dir}/SKILL.md): ${skill.description}`
+      ),
+    ].join("\n")
+  );
+
   scanned.push("## Docs");
 
   for (const section of collectDocSections()) {

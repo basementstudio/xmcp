@@ -2,14 +2,20 @@
 title: "MCP Server Card"
 metadataTitle: "MCP Server Card | xmcp Documentation"
 publishedAt: "2026-06-26"
-summary: "xmcp automatically serves an MCP Server Card at /.well-known/mcp/server-card.json so agent discovery tools can find and auto-configure connections to your server."
+lastModified: "2026-12-07"
+summary: "xmcp automatically serves an MCP Server Card at /mcp/server-card and /.well-known/mcp/server-card.json so agent discovery tools can find and auto-configure connections to your server."
 description: "Serve an MCP Server Card for automatic agent discovery."
 relatedGuides:
   - "mcp-server-card"
   - "what-are-mcp-clients"
 ---
 
-xmcp automatically publishes an [MCP Server Card](https://github.com/modelcontextprotocol/modelcontextprotocol/pull/2127) at `/.well-known/mcp/server-card.json`. This lets agent discovery tools find your server and auto-configure a connection without any manual setup.
+xmcp automatically publishes an [MCP Server Card](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/seps/2127-mcp-server-cards.md) at two paths:
+
+- `<endpoint>/server-card`, such as `/mcp/server-card`. This is the location SEP-2127 recommends.
+- `/.well-known/mcp/server-card.json`, which discovery scanners such as isitagentready.com check.
+
+This lets agent discovery tools find your server and auto-configure a connection without any manual setup.
 
 The card is built from the `serverInfo` fields in your `xmcp.config.ts`:
 
@@ -33,7 +39,7 @@ export default config;
 No extra setup needed. Every xmcp HTTP server exposes the card automatically:
 
 ```bash
-curl https://your-server.example.com/.well-known/mcp/server-card.json
+curl https://your-server.example.com/mcp/server-card
 ```
 
 ```json
@@ -52,19 +58,40 @@ curl https://your-server.example.com/.well-known/mcp/server-card.json
 }
 ```
 
+The response is `application/mcp-server-card+json` with the CORS headers the spec requires, a one-hour cache, and an `ETag`, so a client that sends `If-None-Match` gets `304 Not Modified`.
+
 The [server card example](https://github.com/basementstudio/xmcp/tree/main/examples/server-card)
 serves a card and shows how its name and URL follow the request's host.
 
 ## Next.js adapter
 
-The route is not scaffolded automatically because not every project needs it. Add it manually when you want discovery:
+The routes are not scaffolded automatically because not every project needs them. Add the recommended one next to your MCP route:
 
-
-
-```typescript title="app/.well-known/mcp/server-card.json/route.ts"
+```typescript title="app/mcp/server-card/route.ts"
 import { serverCardHandler } from "@xmcp/adapter";
 export { serverCardHandler as GET };
 ```
+
+Export the same handler from `app/.well-known/mcp/server-card.json/route.ts` too if you want scanners to find it.
+
+## AI Catalog
+
+To list the card at the domain level, publish an [AI Catalog](https://ai-catalog.io/spec/) at `/.well-known/ai-catalog.json` and point to it from a `Link` header with `rel="ai-catalog"`. xmcp does not serve one for you, because the catalog describes the whole site, not one server. A minimal catalog with one entry:
+
+```json title="/.well-known/ai-catalog.json"
+{
+  "specVersion": "0.9",
+  "entries": [
+    {
+      "identifier": "urn:air:example.com:my-server:mcp",
+      "type": "application/mcp-server-card+json",
+      "url": "https://example.com/mcp/server-card"
+    }
+  ]
+}
+```
+
+Serve it as `application/ai-catalog+json`.
 
 ## Validation
 

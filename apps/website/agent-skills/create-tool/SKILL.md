@@ -11,7 +11,7 @@ You are helping the user create a new xmcp tool. Follow this interactive workflo
 
 ## Step 1: Gather Information
 
-Before generating any code, ask the user these questions using AskUserQuestion:
+Before generating any code, ask the user:
 
 1. **Tool name** (if not provided as argument): What should the tool be named? (Use kebab-case)
 
@@ -34,39 +34,53 @@ Before generating any code, ask the user these questions using AskUserQuestion:
    - Does it interact with external world? (openWorldHint)
 
 5. **Widget support** (if Template Literal or React): Ask if they need:
-   - OpenAI tool invocation messages (invoking/invoked status)
-   - Widget accessibility (widgetAccessible)
-   - Widget-to-tool communication
+   - External origins the widget loads from or fetches (CSP via `_meta.ui.csp`)
+   - Rendering hints (`_meta.ui.prefersBorder`, `_meta.ui.domain`)
+   - Widget-to-tool communication (`useMcpApp().callTool` from `@xmcp-dev/ui`)
+
+6. **Output shape** (Standard only): Should it return structured data? If so, declare an `outputSchema`.
 
 ## Step 2: Generate the Tool
 
 Create the tool file in `src/tools/` with the appropriate extension:
+
 - `.ts` for Standard and Template Literal handlers
 - `.tsx` for React Component handlers
 
 ### File Location
+
 ```
 src/tools/{tool-name}.ts   # or .tsx for React
 ```
 
+You can also scaffold a starter file with `npx xmcp create tool <name>` (or `npx xmcp create widget <name>` for a React `.tsx` widget).
+
 ## Tool Structure Reference
 
-Every xmcp tool has three main exports:
+An xmcp tool file has these exports:
 
 ```typescript
 // 1. Schema (optional) - Define parameters with Zod
-export const schema = { /* ... */ };
+export const schema = {/* ... */};
 
 // 2. Metadata (optional) - Tool configuration
-export const metadata: ToolMetadata = { /* ... */ };
+export const metadata: ToolMetadata = {/* ... */};
 
-// 3. Handler (required) - Default export function
-export default function handler(params) { /* ... */ }
+// 3. Output schema (optional) - Validates structuredContent
+export const outputSchema = {/* ... */};
+
+// 4. Handler (required) - Default export function
+export default function handler(params, extra) {
+  /* ... */
+}
 ```
+
+Without `metadata`, the tool name comes from the file name and the description is a placeholder, so set both for real tools. `schema` can also be a complete `z.object(...)` when you need cross-field refinements. Projects that enable `experimental.inferToolSchemas` in `xmcp.config.ts` can omit `schema` and let xmcp generate it from the handler's TypeScript parameter type and JSDoc; an explicit `schema` still wins.
 
 ## Quick Reference
 
 ### Essential Imports
+
 ```typescript
 import { z } from "zod";
 import { type InferSchema, type ToolMetadata } from "xmcp";
@@ -74,29 +88,42 @@ import { type InferSchema, type ToolMetadata } from "xmcp";
 
 ### Handler Types Summary
 
-| Type | Use Case | File Extension |
-|------|----------|----------------|
-| Standard (string) | Simple queries, calculations | `.ts` |
-| Standard (async) | API calls, database queries | `.ts` |
-| Template Literal | HTML widgets, iframes, scripts | `.ts` |
-| React Component | Interactive stateful UIs | `.tsx` |
-| No Parameters | Tools that don't need input | `.ts` |
-| With Extra Args | Auth/context-dependent tools | `.ts` |
+| Type              | Use Case                       | File Extension |
+| ----------------- | ------------------------------ | -------------- |
+| Standard (string) | Simple queries, calculations   | `.ts`          |
+| Standard (async)  | API calls, database queries    | `.ts`          |
+| Template Literal  | HTML widgets, iframes, scripts | `.ts`          |
+| React Component   | Interactive stateful UIs       | `.tsx`         |
+| Structured Output | Typed data with `outputSchema` | `.ts`          |
+| No Parameters     | Tools that don't need input    | `.ts`          |
+| With Extra Args   | Auth/context-dependent tools   | `.ts`          |
 
 ### Annotations Quick Reference
 
-| Annotation | Use When |
-|------------|----------|
-| `readOnlyHint: true` | Tool doesn't modify environment |
-| `destructiveHint: true` | Tool may delete/modify data |
-| `idempotentHint: true` | Repeated calls have same effect |
-| `openWorldHint: true` | Tool interacts with external world |
+| Annotation              | Use When                           |
+| ----------------------- | ---------------------------------- |
+| `readOnlyHint: true`    | Tool doesn't modify environment    |
+| `destructiveHint: true` | Tool may delete/modify data        |
+| `idempotentHint: true`  | Repeated calls have same effect    |
+| `openWorldHint: true`   | Tool interacts with external world |
+
+### Other Metadata Fields
+
+| Field                        | Use When                                                                |
+| ---------------------------- | ----------------------------------------------------------------------- |
+| `tags: ["internal"]`         | Group tools; include/exclude them with `components` in `xmcp.config.ts` |
+| `enabled: false`             | Skip registering the tool                                               |
+| `icons: [{ src, mimeType }]` | Show an icon in clients                                                 |
+| `_meta: { ui: { ... } }`     | MCP Apps widget settings (CSP, border, domain)                          |
+
+To restrict who can see or call a tool, export an `authorize` policy from `src/middleware.ts` rather than checking permissions inside each handler.
 
 ## Detailed Templates
 
 For complete code templates including:
+
 - Schema patterns (simple, validation, enum, optional, object)
-- Metadata patterns (basic, annotations, OpenAI widgets, MCP Apps UI)
+- Metadata patterns (basic, annotations, MCP Apps UI)
 - All handler type templates (A through G)
 - Return value patterns
 - Type imports reference
@@ -113,5 +140,6 @@ For complete code templates including:
 4. Appropriate annotations set based on tool behavior
 5. Handler matches the chosen type
 6. All imports are correct
+7. If `outputSchema` is declared, returned `structuredContent` matches it
 
-Suggest running `pnpm build` to verify the tool compiles correctly.
+Suggest running the project's build script (usually `xmcp build`) to verify the tool compiles correctly.

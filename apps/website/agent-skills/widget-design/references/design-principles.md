@@ -1,6 +1,6 @@
 # Widget Design Principles
 
-Extended reference for widget design in xmcp. Load this file when working with complex widgets, GPT App submissions, or advanced patterns.
+Extended reference for widget design in xmcp. Load this file when working with complex widgets, ChatGPT submissions, or advanced patterns.
 
 ## Table of Contents
 
@@ -8,34 +8,24 @@ Extended reference for widget design in xmcp. Load this file when working with c
 2. [Component Patterns](#component-patterns)
 3. [Widget-to-Tool Communication](#widget-to-tool-communication)
 4. [Anti-Patterns](#anti-patterns)
-5. [GPT App Submission](#gpt-app-submission)
+5. [ChatGPT Submission](#chatgpt-submission)
 6. [Project Structures](#project-structures)
 
 ---
 
 ## Complete Widget Examples
 
-### GPT App: Counter with Tailwind
+### Counter with Tailwind
 
 ```tsx
 // src/tools/counter.tsx
-import { InferSchema, type ToolMetadata } from "xmcp";
+import { type InferSchema, type ToolMetadata } from "xmcp";
 import { useState } from "react";
 import { z } from "zod";
 
 export const metadata: ToolMetadata = {
   name: "counter",
   description: "Interactive counter widget",
-  _meta: {
-    openai: {
-      toolInvocation: {
-        invoking: "Loading counter",
-        invoked: "Counter loaded",
-      },
-      widgetAccessible: true,
-      resultCanProduceWidget: true,
-    },
-  },
 };
 
 export const schema = {
@@ -83,7 +73,7 @@ export default function handler({ initialCount }: InferSchema<typeof schema>) {
 }
 ```
 
-### GPT App: Weather with External API
+### Weather with External API
 
 ```tsx
 // src/tools/weather.tsx
@@ -94,15 +84,9 @@ export const metadata: ToolMetadata = {
   name: "weather",
   description: "Weather App",
   _meta: {
-    openai: {
-      toolInvocation: {
-        invoking: "Loading weather",
-        invoked: "Weather loaded",
-      },
-      widgetAccessible: true,
-      resultCanProduceWidget: true,
-      widgetCSP: {
-        connect_domains: ["{{WEATHER_API_BASE_URL}}"],
+    ui: {
+      csp: {
+        connectDomains: ["https://api.open-meteo.com"],
       },
     },
   },
@@ -111,9 +95,9 @@ export const metadata: ToolMetadata = {
 const cities = {
   "Buenos Aires": { lat: -34.6037, lon: -58.3816 },
   "San Francisco": { lat: 37.7749, lon: -122.4194 },
-  "Tokyo": { lat: 35.6762, lon: 139.6503 },
+  Tokyo: { lat: 35.6762, lon: 139.6503 },
 };
-const WEATHER_API_BASE_URL = "{{WEATHER_API_BASE_URL}}";
+const WEATHER_API_BASE_URL = "https://api.open-meteo.com";
 
 export default function handler() {
   const [selectedCity, setSelectedCity] = useState("Buenos Aires");
@@ -144,7 +128,9 @@ export default function handler() {
   return (
     <div className="min-h-screen bg-black text-white p-8">
       <div className="max-w-4xl mx-auto">
-        <h1 className="text-5xl font-light text-center mb-12">{selectedCity}</h1>
+        <h1 className="text-5xl font-light text-center mb-12">
+          {selectedCity}
+        </h1>
         <div className="flex flex-wrap justify-center gap-3 mb-16">
           {Object.keys(cities).map((city) => (
             <button
@@ -161,12 +147,23 @@ export default function handler() {
           ))}
         </div>
         {loading && <div className="text-center text-zinc-500">Loading...</div>}
-        {error && <div className="text-center text-red-400">Error: {error}</div>}
+        {error && (
+          <div className="text-center text-red-400">Error: {error}</div>
+        )}
         {weatherData && !loading && (
           <div className="grid grid-cols-3 gap-6">
-            <Card label="Temperature" value={`${weatherData.current.temperature_2m}deg`} />
-            <Card label="Humidity" value={`${weatherData.current.relative_humidity_2m}%`} />
-            <Card label="Wind" value={`${weatherData.current.wind_speed_10m} km/h`} />
+            <Card
+              label="Temperature"
+              value={`${weatherData.current.temperature_2m}deg`}
+            />
+            <Card
+              label="Humidity"
+              value={`${weatherData.current.relative_humidity_2m}%`}
+            />
+            <Card
+              label="Wind"
+              value={`${weatherData.current.wind_speed_10m} km/h`}
+            />
           </div>
         )}
       </div>
@@ -184,28 +181,36 @@ function Card({ label, value }: { label: string; value: string }) {
 }
 ```
 
-### GPT App: Template Literal Resource
+### Template Literal Widget
 
 ```typescript
-// src/resources/(ui)/widget/pizza-map.ts
-import { type ResourceMetadata } from "xmcp";
+// src/tools/pizza-map.ts
+import { type ToolMetadata } from "xmcp";
 
-export const metadata: ResourceMetadata = {
+export const metadata: ToolMetadata = {
   name: "pizza-map",
-  title: "Show Pizza Map",
-  mimeType: "text/html+skybridge",
+  description: "Show a map of pizza places",
+  _meta: {
+    ui: {
+      csp: {
+        resourceDomains: ["https://cdn.example.com"],
+      },
+    },
+  },
 };
 
 export default async function handler() {
   return `
     <div id="pizzaz-root"></div>
-    <link rel="stylesheet" href="{{PIZZAZ_CSS_URL}}">
-    <script type="module" src="{{PIZZAZ_JS_URL}}"></script>
+    <link rel="stylesheet" href="https://cdn.example.com/pizzaz.css">
+    <script type="module" src="https://cdn.example.com/pizzaz.js"></script>
   `.trim();
 }
 ```
 
-### GPT App: CSS Modules
+xmcp serves this HTML as the tool's `ui://app/pizza-map.html` resource (MIME type `text/html;profile=mcp-app`). The handler is called without arguments to build the HTML.
+
+### CSS Modules
 
 ```css
 /* counter.module.css */
@@ -240,21 +245,30 @@ export default async function handler() {
 ```
 
 ```tsx
-// counter.tsx
+// src/tools/counter.tsx
+import { type InferSchema } from "xmcp";
+import { useState } from "react";
+import { z } from "zod";
 import styles from "./counter.module.css";
 
-export default function Counter({ initialCount }) {
+export const schema = {
+  initialCount: z.number().describe("The initial count value"),
+};
+
+export default function Counter({ initialCount }: InferSchema<typeof schema>) {
   const [count, setCount] = useState(initialCount);
   return (
     <div className={styles.container}>
       <div className={styles.count}>{count}</div>
-      <button className={styles.button} onClick={() => setCount(count + 1)}>+</button>
+      <button className={styles.button} onClick={() => setCount(count + 1)}>
+        +
+      </button>
     </div>
   );
 }
 ```
 
-### MCP App: Minimal Widget
+### Minimal Widget
 
 ```tsx
 // src/tools/greeting.tsx
@@ -286,10 +300,20 @@ export default function Greeting({ name }: InferSchema<typeof schema>) {
 ### Card
 
 ```tsx
-function Card({ label, value, unit }: { label: string; value: string | number; unit?: string }) {
+function Card({
+  label,
+  value,
+  unit,
+}: {
+  label: string;
+  value: string | number;
+  unit?: string;
+}) {
   return (
     <div className="border border-white/10 bg-white/5 p-8 hover:border-white/20 transition-all">
-      <div className="text-sm font-mono text-zinc-500 uppercase tracking-wider mb-4">{label}</div>
+      <div className="text-sm font-mono text-zinc-500 uppercase tracking-wider mb-4">
+        {label}
+      </div>
       <div className="text-5xl font-light tracking-tight">
         {value}
         {unit && <span className="text-2xl text-zinc-500 ml-2">{unit}</span>}
@@ -324,7 +348,11 @@ function Card({ label, value, unit }: { label: string; value: string | number; u
 
 ```tsx
 function Loading() {
-  return <div className="text-center text-zinc-500 font-mono text-sm">Loading...</div>;
+  return (
+    <div className="text-center text-zinc-500 font-mono text-sm">
+      Loading...
+    </div>
+  );
 }
 
 function ErrorMessage({ message }: { message: string }) {
@@ -340,26 +368,26 @@ function ErrorMessage({ message }: { message: string }) {
 
 ## Widget-to-Tool Communication
 
-GPT Apps support bidirectional communication using hooks.
+Widgets talk to the host through the MCP Apps bridge. In React, use `useMcpApp()` from `@xmcp-dev/ui`.
 
 ### Hooks
 
 ```tsx
-import { useCallTool } from "@/hooks/use-call-tool";
-import { useToolOutput } from "@/hooks/use-tool-output";
+import { useMcpApp } from "@xmcp-dev/ui";
 
-// Call tool from widget
-const callTool = useCallTool();
-await callTool("launch_game", { game: "doom" });
+const { callTool, readResource, sendMessage } = useMcpApp();
 
-// Access structured content
-const output = useToolOutput<GameStructuredContent>();
-if (output?.game) {
-  // Game launched
-}
+// Call a tool through the host
+const result = await callTool("launch-game", { game: "doom" });
+// result.content holds the tool's content items; result.isError is set on failure
+
+// Read a server resource
+const docs = await readResource("docs://api-reference");
 ```
 
 ### Structured Content Response
+
+The tool the widget calls can return structured data:
 
 ```typescript
 export default async function handler({ game }: InferSchema<typeof schema>) {
@@ -367,7 +395,7 @@ export default async function handler({ game }: InferSchema<typeof schema>) {
     structuredContent: {
       game: "doom",
       title: "DOOM",
-      url: "{{GAME_ASSET_URL}}",
+      url: "https://cdn.example.com/doom",
     },
     content: [{ type: "text", text: "Launching DOOM..." }],
   };
@@ -378,48 +406,46 @@ export default async function handler({ game }: InferSchema<typeof schema>) {
 
 ```tsx
 function GameCard({ name }: { name: string }) {
-  const callTool = useCallTool();
+  const { callTool } = useMcpApp();
 
   return (
-    <button onClick={() => callTool("launch_game", { game: name })}>
+    <button onClick={() => callTool("launch-game", { game: name })}>
       <h3>{name}</h3>
     </button>
   );
 }
 ```
 
+Without React, `createMcpHostBridge()` from `xmcp/host-bridge` exposes the same methods. Use `useAutoMcpAppSize(ref)` to report size changes to the host.
+
 ---
 
 ## Anti-Patterns
 
-### Missing widgetAccessible (GPT Apps)
+### Hand-Written UI Resource
 
 ```typescript
-// Bad - widget won't render
-_meta: { openai: { toolInvocation: { invoking: "...", invoked: "..." } } }
+// Bad - separate resource with a vendor MIME type
+// src/resources/(ui)/widget/map.ts with mimeType: "text/html+skybridge"
 
-// Good
-_meta: { openai: { widgetAccessible: true, toolInvocation: { ... } } }
-```
-
-### Wrong MIME Type
-
-```typescript
-// Bad
-mimeType: "text/html"
-
-// Good
-mimeType: "text/html+skybridge"
+// Good - let xmcp generate the resource from the tool
+// src/tools/map.tsx, or src/tools/map.ts with _meta: { ui: {} }
 ```
 
 ### Missing CSP
 
 ```typescript
 // Bad - fetch blocked
-fetch('{{EXTERNAL_API_URL}}');
+fetch("https://api.example.com/data");
 
 // Good - declare in metadata
-widgetCSP: { connect_domains: ["{{EXTERNAL_API_BASE_URL}}"] }
+_meta: {
+  ui: {
+    csp: {
+      connectDomains: ["https://api.example.com"];
+    }
+  }
+}
 ```
 
 ### No Loading State
@@ -448,28 +474,25 @@ className="w-full max-w-4xl mx-auto"
 
 ```tsx
 // Bad
-className="bg-white/10"
+className = "bg-white/10";
 
 // Good
-className="bg-white/10 hover:bg-white/20 transition-all"
+className = "bg-white/10 hover:bg-white/20 transition-all";
 ```
 
 ---
 
-## GPT App Submission
+## ChatGPT Submission
 
-### Required Assets
+### Requirements
 
-- **Icon**: SVG 64x64px (test in dark mode)
-- **Demo video**: Same domain as app
-- **Legal**: Privacy policy and terms of service
-- **Screenshots**: Width 706px, height 400-860px (up to 4)
+Follow OpenAI's current submission guide and review requirements for assets, test accounts, and policies. They change over time, so don't rely on fixed screenshot sizes or form fields.
 
 ### Domain Verification
 
 Serve token at `/.well-known/openai-apps-challenge`
 
-xmcp standalone: Set `OPENAI-APPS-VERIFICATION-TOKEN` env var (auto-handled)
+xmcp standalone HTTP: Set the `OPENAI_APPS_VERIFICATION_TOKEN` env var and xmcp serves the route. With an adapter (Next.js, Express, etc.), add the route in the host app.
 
 ### Tool Annotations
 
@@ -484,9 +507,11 @@ annotations: {
 ### Test Cases
 
 Positive (tool should trigger):
+
 - Scenario, User prompt, Tool triggered, Expected output
 
 Negative (tool should NOT trigger):
+
 - Scenario, User prompt
 
 Use [MCPJam](https://www.mcpjam.com/) to auto-generate test cases.
@@ -494,21 +519,6 @@ Use [MCPJam](https://www.mcpjam.com/) to auto-generate test cases.
 ---
 
 ## Project Structures
-
-### GPT App
-
-```
-my-gpt-app/
-|-- src/
-|   |-- tools/
-|   |   |-- counter.tsx
-|   |   |-- counter.module.css
-|   |-- resources/
-|   |   |-- (ui)/widget/custom.ts
-|   |-- globals.css
-|-- postcss.config.mjs
-|-- xmcp.config.ts
-```
 
 ### MCP App
 
@@ -521,19 +531,17 @@ my-mcp-app/
 |-- xmcp.config.ts
 ```
 
-### GPT App with Next.js
+### MCP App with Tailwind and CSS Modules
 
 ```
-arcade/
-|-- xmcp/                    # MCP Server
-|   |-- src/tools/
-|   |   |-- arcade.ts
-|   |   |-- launch-game.ts
-|   |-- xmcp.config.ts
-|-- application/             # Next.js
-    |-- app/widgets/
-    |   |-- arcade/page.tsx
-    |-- hooks/
-        |-- use-call-tool.ts
-        |-- use-tool-output.ts
+my-mcp-app/
+|-- src/
+|   |-- tools/
+|   |   |-- counter.tsx
+|   |   |-- counter.module.css
+|   |-- globals.css          # @import "tailwindcss"; auto-imported by xmcp
+|-- postcss.config.mjs       # @tailwindcss/postcss plugin
+|-- xmcp.config.ts
 ```
+
+xmcp auto-imports `globals.css`, `src/globals.css`, or `src/tools/globals.css`. Start a new project with `npx create-xmcp-app@latest` and pick the MCP App template.

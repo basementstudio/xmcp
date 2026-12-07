@@ -30,6 +30,16 @@ const FILE_EXTENSIONS: Record<CreateType, string> = {
   widget: ".tsx",
 };
 
+const DEFAULT_RESOURCE_SCHEME_FOLDER = "(app)";
+const SCHEME_FOLDER_PATTERN = /^\(.+\)$/;
+
+function withResourceScheme(baseDir: string, folders: string[]): string[] {
+  const segments = [...baseDir.split(/[\\/]/), ...folders];
+  return segments.some((segment) => SCHEME_FOLDER_PATTERN.test(segment))
+    ? folders
+    : [DEFAULT_RESOURCE_SCHEME_FOLDER, ...folders];
+}
+
 const TEMPLATE_GENERATORS: Record<CreateType, (name: string) => string> = {
   tool: generateToolTemplate,
   resource: generateResourceTemplate,
@@ -46,7 +56,9 @@ export async function runCreate(options: CreateOptions): Promise<string> {
   // Parse the name for nested paths (e.g., "api/users" -> creates in api/users/)
   const nameParts = name.split("/");
   const fileName = nameParts.pop()!;
-  const subPath = nameParts.join("/");
+  const folders =
+    type === "resource" ? withResourceScheme(baseDir, nameParts) : nameParts;
+  const subPath = folders.join("/");
 
   const targetDir = subPath ? path.join(resolvedDir, subPath) : resolvedDir;
 

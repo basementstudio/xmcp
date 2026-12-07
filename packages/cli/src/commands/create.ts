@@ -25,6 +25,9 @@ const DEFAULT_DIRECTORIES: Record<CreateType, string> = {
   prompt: "src/prompts",
 };
 
+const DEFAULT_RESOURCE_SCHEME_FOLDER = "(app)";
+const SCHEME_FOLDER_PATTERN = /^\(.+\)$/;
+
 const VALID_TYPES: CreateType[] = ["tool", "resource", "prompt"];
 const VALID_PRESETS: ScaffoldPreset[] = ["standard", "react"];
 
@@ -42,8 +45,10 @@ export async function runCreate(options: CreateOptions): Promise<CreateResult> {
     throw new Error(`Invalid ${type} name.`);
   }
 
-  const targetDir = nameParts.length
-    ? path.join(resolvedDir, ...nameParts)
+  const folders =
+    type === "resource" ? withResourceScheme(baseDir, nameParts) : nameParts;
+  const targetDir = folders.length
+    ? path.join(resolvedDir, ...folders)
     : resolvedDir;
 
   fs.mkdirSync(targetDir, { recursive: true });
@@ -71,6 +76,13 @@ export async function runCreate(options: CreateOptions): Promise<CreateResult> {
     status: "created",
     outputPath: relativeOutputPath,
   };
+}
+
+function withResourceScheme(baseDir: string, folders: string[]): string[] {
+  const segments = [...baseDir.split(/[\\/]/), ...folders];
+  return segments.some((segment) => SCHEME_FOLDER_PATTERN.test(segment))
+    ? folders
+    : [DEFAULT_RESOURCE_SCHEME_FOLDER, ...folders];
 }
 
 function findExistingOutputPath({

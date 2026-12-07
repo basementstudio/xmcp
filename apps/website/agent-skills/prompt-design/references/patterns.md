@@ -2,6 +2,8 @@
 
 This file contains detailed code templates for creating xmcp prompts. Use these patterns when generating prompt code.
 
+MCP clients send prompt arguments as strings, and xmcp validates them against your schema. Use `z.string()` or `z.enum([...])` for prompt parameters; a `z.number()`, `z.boolean()`, or `z.array()` field rejects the string a client sends.
+
 ---
 
 ## Simple Prompt Templates
@@ -85,7 +87,8 @@ import { type InferSchema, type PromptMetadata } from "xmcp";
 export const schema = {
   code: z.string().describe("The code to review"),
   language: z.string().optional().describe("Programming language"),
-  focus: z.enum(["security", "performance", "readability", "all"])
+  focus: z
+    .enum(["security", "performance", "readability", "all"])
     .default("all")
     .describe("Review focus area"),
 };
@@ -100,14 +103,13 @@ export const metadata: PromptMetadata = {
 export default function handler({
   code,
   language,
-  focus
+  focus,
 }: InferSchema<typeof schema>) {
   const languageHint = language ? ` (${language})` : "";
-  const focusAreas = focus === "all"
-    ? "security, performance, and readability"
-    : focus;
+  const focusAreas =
+    focus === "all" ? "security, performance, and readability" : focus;
 
-  return  `Please review this code${languageHint} focusing on ${focusAreas}:
+  return `Please review this code${languageHint} focusing on ${focusAreas}:
 
 - Code quality and best practices
 - Potential bugs or issues
@@ -116,7 +118,7 @@ export default function handler({
 Code to review:
 \`\`\`${language || ""}
 ${code}
-\`\`\``
+\`\`\``;
 }
 ```
 
@@ -132,11 +134,13 @@ import { type InferSchema, type PromptMetadata } from "xmcp";
 
 export const schema = {
   code: z.string().describe("The code to document"),
-  style: z.enum(["jsdoc", "markdown", "readme", "api"])
+  style: z
+    .enum(["jsdoc", "markdown", "readme", "api"])
     .default("jsdoc")
     .describe("Documentation style"),
-  includeExamples: z.boolean()
-    .default(true)
+  includeExamples: z
+    .enum(["yes", "no"])
+    .default("yes")
     .describe("Include usage examples"),
 };
 
@@ -150,7 +154,7 @@ export const metadata: PromptMetadata = {
 export default function handler({
   code,
   style,
-  includeExamples
+  includeExamples,
 }: InferSchema<typeof schema>) {
   const styleGuide = {
     jsdoc: "JSDoc comments with @param, @returns, and @example tags",
@@ -159,7 +163,7 @@ export default function handler({
     api: "API reference documentation with endpoints and parameters",
   };
 
-  return `Generate ${styleGuide[style]} for this code${includeExamples ? ", including usage examples" : ""}:
+  return `Generate ${styleGuide[style]} for this code${includeExamples === "yes" ? ", including usage examples" : ""}:
 
 \`\`\`
 ${code}
@@ -174,9 +178,40 @@ Please ensure the documentation is:
 
 ---
 
+## Multi-Message Prompts
+
+### Template E: Few-Shot Conversation
+
+Best for: Examples followed by a new question
+
+**File: `src/prompts/classify-sentiment.ts`**
+
+```typescript
+import { z } from "zod";
+import { type InferSchema, type PromptMessage } from "xmcp";
+
+export const schema = {
+  text: z.string().describe("The text to classify"),
+};
+
+export default function handler({
+  text,
+}: InferSchema<typeof schema>): PromptMessage[] {
+  return [
+    { role: "user", content: { type: "text", text: "Classify: I love it" } },
+    { role: "assistant", content: { type: "text", text: "positive" } },
+    { role: "user", content: { type: "text", text: `Classify: ${text}` } },
+  ];
+}
+```
+
+Each message needs its own `role`; `metadata.role` is ignored for arrays. Return a `GetPromptResult` (`{ description, messages, _meta }`) when you also need a description or result metadata.
+
+---
+
 ## Autocompletion Support
 
-### Template E: Prompt with Autocompletion
+### Template F: Prompt with Autocompletion
 
 Best for: Prompts with known value sets
 
@@ -187,13 +222,10 @@ import { z } from "zod";
 import { type InferSchema, type PromptMetadata, completable } from "xmcp";
 
 export const schema = {
-  department: completable(
-    z.string().describe("Department name"),
-    (value) => {
-      const departments = ["engineering", "sales", "marketing", "support"];
-      return departments.filter((d) => d.startsWith(value.toLowerCase()));
-    }
-  ),
+  department: completable(z.string().describe("Department name"), (value) => {
+    const departments = ["engineering", "sales", "marketing", "support"];
+    return departments.filter((d) => d.startsWith(value.toLowerCase()));
+  }),
   name: completable(
     z.string().describe("Team member name"),
     (value, context) => {
@@ -205,7 +237,9 @@ export const schema = {
         support: ["Jack", "Kate", "Leo"],
       };
       const members = teams[department as string] || ["Guest"];
-      return members.filter((n) => n.toLowerCase().startsWith(value.toLowerCase()));
+      return members.filter((n) =>
+        n.toLowerCase().startsWith(value.toLowerCase())
+      );
     }
   ),
 };
@@ -219,7 +253,7 @@ export const metadata: PromptMetadata = {
 
 export default function handler({
   department,
-  name
+  name,
 }: InferSchema<typeof schema>) {
   return `Hello ${name}! Welcome to the ${department} team. I'm here to help you with anything you need.`;
 }
@@ -240,13 +274,12 @@ import { type InferSchema, type PromptMetadata } from "xmcp";
 export const schema = {
   diff: z.string().describe("The PR diff content"),
   description: z.string().optional().describe("PR description"),
-  checkList: z.array(z.enum([
-    "security",
-    "performance",
-    "tests",
-    "documentation",
-    "breaking-changes"
-  ])).default(["security", "tests"]).describe("Review checklist items"),
+  checkList: z
+    .string()
+    .default("security,tests")
+    .describe(
+      "Comma-separated checklist items: security, performance, tests, documentation, breaking-changes"
+    ),
 };
 
 export const metadata: PromptMetadata = {
@@ -259,9 +292,12 @@ export const metadata: PromptMetadata = {
 export default function handler({
   diff,
   description,
-  checkList
+  checkList,
 }: InferSchema<typeof schema>) {
-  const checks = checkList.map((item) => `- [ ] ${item}`).join("\n");
+  const checks = checkList
+    .split(",")
+    .map((item) => `- [ ] ${item.trim()}`)
+    .join("\n");
 
   return `Please review this pull request.
 
@@ -278,7 +314,7 @@ Provide:
 1. Overall assessment
 2. Specific issues found (if any)
 3. Suggestions for improvement
-4. Approval recommendation (approve/request changes)`
+4. Approval recommendation (approve/request changes)`;
 }
 ```
 
@@ -292,9 +328,14 @@ import { type InferSchema, type PromptMetadata } from "xmcp";
 
 export const schema = {
   endpoint: z.string().describe("API endpoint path"),
-  method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]).describe("HTTP method"),
+  method: z
+    .enum(["GET", "POST", "PUT", "PATCH", "DELETE"])
+    .describe("HTTP method"),
   handler: z.string().describe("Handler code"),
-  includeOpenAPI: z.boolean().default(false).describe("Generate OpenAPI spec"),
+  includeOpenAPI: z
+    .enum(["yes", "no"])
+    .default("no")
+    .describe("Generate OpenAPI spec"),
 };
 
 export const metadata: PromptMetadata = {
@@ -308,7 +349,7 @@ export default function handler({
   endpoint,
   method,
   handler,
-  includeOpenAPI
+  includeOpenAPI,
 }: InferSchema<typeof schema>) {
   return `Generate documentation for this API endpoint:
 
@@ -324,7 +365,7 @@ Please document:
 2. Request parameters (path, query, body)
 3. Response format and status codes
 4. Example request/response
-${includeOpenAPI ? "5. OpenAPI 3.0 specification" : ""}`;
+${includeOpenAPI === "yes" ? "5. OpenAPI 3.0 specification" : ""}`;
 }
 ```
 
@@ -339,6 +380,12 @@ import { type PromptMetadata } from "xmcp";
 // Parameterized prompt
 import { z } from "zod";
 import { type InferSchema, type PromptMetadata } from "xmcp";
+
+// Multi-message prompt or full result
+import { type PromptMessage, type GetPromptResult } from "xmcp";
+
+// Argument autocompletion
+import { completable } from "xmcp";
 ```
 
 ---
@@ -346,23 +393,26 @@ import { type InferSchema, type PromptMetadata } from "xmcp";
 ## Best Practices
 
 ### 1. Write Clear Descriptions
+
 ```typescript
 // Good
-description: "Review code for security vulnerabilities, performance issues, and best practices"
+description: "Review code for security vulnerabilities, performance issues, and best practices";
 
 // Avoid
-description: "Reviews code"
+description: "Reviews code";
 ```
 
 ### 2. Provide Parameter Defaults
+
 ```typescript
 export const schema = {
   format: z.enum(["detailed", "brief"]).default("detailed"),
-  includeExamples: z.boolean().default(true),
+  includeExamples: z.enum(["yes", "no"]).default("yes"),
 };
 ```
 
 ### 3. Use Enums for Known Options
+
 ```typescript
 export const schema = {
   language: z.enum(["typescript", "javascript", "python", "go", "rust"]),
@@ -371,10 +421,16 @@ export const schema = {
 ```
 
 ### 4. Document Parameter Purpose
+
 ```typescript
 export const schema = {
-  code: z.string().describe("Source code to analyze - can include multiple files"),
-  maxIssues: z.number().min(1).max(50).default(10)
-    .describe("Maximum number of issues to report"),
+  code: z
+    .string()
+    .describe("Source code to analyze - can include multiple files"),
+  maxIssues: z
+    .string()
+    .regex(/^\d+$/)
+    .default("10")
+    .describe("Maximum number of issues to report (1-50)"),
 };
 ```

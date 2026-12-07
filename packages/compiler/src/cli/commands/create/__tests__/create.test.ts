@@ -37,7 +37,10 @@ describe("xmcp create command", () => {
   it("creates a resource in default directory", async () => {
     await runCreate({ type: "resource", name: "user-data" });
 
-    const content = readCreatedFile(tempDir, "src/resources/user-data.ts");
+    const content = readCreatedFile(
+      tempDir,
+      "src/resources/(app)/user-data.ts"
+    );
     assert.match(content, /export const metadata: ResourceMetadata/);
     assert.match(content, /name: "user-data"/);
     assert.match(content, /export default function userData/);

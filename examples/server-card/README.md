@@ -1,7 +1,7 @@
 # Server card
 
-xmcp's HTTP server publishes an MCP Server Card at
-`/.well-known/mcp/server-card.json`. Discovery tools fetch it to learn what the
+xmcp's HTTP server publishes an MCP Server Card at `/mcp/server-card`, the
+location SEP-2127 recommends, and at `/.well-known/mcp/server-card.json`. Discovery tools fetch it to learn what the
 server is and where its MCP endpoint lives, without connecting first. The card
 is built from `template` in `xmcp.config.ts` and the `version` in
 `package.json`.
@@ -21,7 +21,7 @@ uses the next free one and prints it.
 ## Fetch the card
 
 ```sh
-curl http://localhost:3001/.well-known/mcp/server-card.json
+curl http://localhost:3001/mcp/server-card
 ```
 
 ```json
