@@ -69,9 +69,9 @@ export const metadata = {
 
 The policy receives:
 
-- `ctx`: an `McpAuthorizeContext` with `method`, `params`, verified `authInfo`, `clientInfo`, and HTTP headers when present. It includes the [MCP middleware context](/docs/core-concepts/middlewares#mcp-middleware) and the `skills/list` and `skills/get` methods. On operation `"call"`, `ctx.params.arguments` is raw, unvalidated input, before SDK defaults, coercion, or transforms. Type-check it yourself and avoid decisions that depend on its parsed value. Tool `mcp` middleware receives validated arguments later.
-- `component`: `{ type, name, metadata }`. `type` is `"tool"`, `"prompt"`, `"resource"` (with `uri`), or `"resourceTemplate"` (with `uriTemplate`). `metadata` is the frozen registered view, with `tags`, `_meta`, and the descriptive fields. Tool metadata matches `ctx.tool.metadata`.
-- `operation`: `"list"` for every catalog, `"call"` for tool calls, `"get"` for prompts, `"read"` for resource reads and `skills/get`, and `"complete"` for completion.
+- `ctx`: an `McpAuthorizeContext` with `method`, `params`, verified `authInfo`, `clientInfo`, and HTTP headers when present. It includes the [MCP middleware context](/docs/core-concepts/middlewares#mcp-middleware), the `skills/list` and `skills/get` methods, and the `events/list`, `events/poll`, and `events/stream` methods. On operation `"call"`, `ctx.params.arguments` is raw, unvalidated input, before SDK defaults, coercion, or transforms. Type-check it yourself and avoid decisions that depend on its parsed value. Tool `mcp` middleware receives validated arguments later.
+- `component`: `{ type, name, metadata }`. `type` is `"tool"`, `"prompt"`, `"resource"` (with `uri`), `"resourceTemplate"` (with `uriTemplate`), or `"event"`. `metadata` is the frozen registered view, with `tags`, `_meta`, and the descriptive fields. Tool metadata matches `ctx.tool.metadata`.
+- `operation`: `"list"` for every catalog, `"call"` for tool calls, `"get"` for prompts, `"read"` for resource reads and `skills/get`, `"complete"` for completion, and `"subscribe"` for `events/poll` and `events/stream`.
 
 Only an explicit `true` allows access; any other value denies. The policy may be async. If it throws, the request fails with that error.
 
@@ -86,6 +86,8 @@ When the policy denies a component:
 | `completion/complete`                                                      | `Prompt <name> not found` or `Resource template <uri> not found`, including static and UI resources. Completers do not run.                 |
 | `skills/list`                                                              | Skills whose `SKILL.md` resource is denied are omitted before pagination.                                                                   |
 | `skills/get`                                                               | `No skill is served at <uri>`, matching an unknown skill.                                                                                   |
+| `events/list`                                                              | The event is omitted before pagination.                                                                                                     |
+| `events/poll`, `events/stream`                                             | `Unknown event: <name>` (`-32023`), matching an unknown event. The check runs before argument validation.                                   |
 
 Skill catalog checks use the registered `SKILL.md` resource component. Individual files still use resource authorization; protect the whole `skill://<name>/` prefix when all files need the same restriction.
 

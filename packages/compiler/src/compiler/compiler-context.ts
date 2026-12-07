@@ -21,6 +21,7 @@ interface CompilerContext {
   promptPaths: Set<string>;
   /** The paths to the resources. */
   resourcePaths: Set<string>;
+  eventPaths: Set<string>;
   /** The skills directory, when skills are enabled. */
   skillsPath?: string;
   /** The paths to every file in the skills directory. */
@@ -46,6 +47,7 @@ export const compilerContextProvider = async (
     | "toolPaths"
     | "promptPaths"
     | "resourcePaths"
+    | "eventPaths"
     | "skillPaths"
     | "hasMiddleware"
   >,
@@ -57,6 +59,7 @@ export const compilerContextProvider = async (
       toolPaths: new Set(),
       promptPaths: new Set(),
       resourcePaths: new Set(),
+      eventPaths: new Set(),
       skillPaths: new Set(),
       hasMiddleware: false,
     },

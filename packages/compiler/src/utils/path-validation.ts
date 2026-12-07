@@ -5,7 +5,7 @@ import path from "path";
 
 // for further addition of resources, prompts, etc, we can add more path types
 // used for the message error to the user
-type PathType = "tools" | "prompts" | "resources" | "skills";
+type PathType = "tools" | "prompts" | "resources" | "skills" | "events";
 
 export function isValidPath(
   pathStr: string | boolean | null | undefined,

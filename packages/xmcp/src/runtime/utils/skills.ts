@@ -16,6 +16,7 @@ import {
 import { resolveToolClientInfo } from "./transformers/tool";
 
 import { filterComponents } from "./component-visibility";
+import { paginate } from "./offset-cursor";
 
 /** Internal bridge to the resource registry captured during server registration. */
 export type AuthorizeSkill = (
@@ -46,28 +47,6 @@ function toSkillEntry({ uri, frontmatter, files }: SkillDefinition) {
     frontmatter,
     resources: files.map(({ uri, digest, size }) => ({ uri, digest, size })),
   };
-}
-
-// The cursor is the offset of the next page. It carries everything needed to
-// continue, so stateless HTTP keeps no listing state between requests.
-function encodeCursor(offset: number): string {
-  return btoa(String(offset));
-}
-
-function decodeCursor(cursor: string, total: number): number {
-  let offset = Number.NaN;
-  try {
-    offset = Number(atob(cursor));
-  } catch {
-    // Reported as an invalid cursor below.
-  }
-  if (!Number.isSafeInteger(offset) || offset <= 0 || offset >= total) {
-    throw new ProtocolError(
-      ProtocolErrorCode.InvalidParams,
-      `Invalid cursor: ${cursor}`
-    );
-  }
-  return offset;
 }
 
 /**
@@ -147,14 +126,14 @@ export function addSkillsToServer(
         const allowed = decisions
           ? entries.filter((_, index) => decisions[index])
           : entries;
-        const start =
-          params?.cursor === undefined
-            ? 0
-            : decodeCursor(params.cursor, allowed.length);
-        const end = start + SKILLS_PAGE_SIZE;
+        const { page, nextCursor } = paginate(
+          allowed,
+          params?.cursor,
+          SKILLS_PAGE_SIZE
+        );
         return {
-          skills: allowed.slice(start, end),
-          ...(end < allowed.length ? { nextCursor: encodeCursor(end) } : {}),
+          skills: page,
+          ...(nextCursor === undefined ? {} : { nextCursor }),
           ...CACHE_HINT,
         };
       })

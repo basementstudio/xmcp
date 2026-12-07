@@ -62,6 +62,13 @@ export interface McpComponentMetadata {
   readonly _meta?: Readonly<Record<string, unknown>>;
 }
 
+export interface McpEventMetadata {
+  readonly name: string;
+  readonly description?: string;
+  readonly tags?: readonly string[];
+  readonly _meta?: Readonly<Record<string, unknown>>;
+}
+
 /** The registered component an operation targets. */
 export type McpAuthorizeComponent =
   | {
@@ -85,16 +92,22 @@ export type McpAuthorizeComponent =
       readonly name: string;
       readonly uriTemplate: string;
       readonly metadata: McpComponentMetadata;
+    }
+  | {
+      readonly type: "event";
+      readonly name: string;
+      readonly metadata: McpEventMetadata;
     };
 
 /**
  * `list` covers every catalog; `call` is tools/call, `get` is prompts/get,
- * `read` is resources/read or skills/get, and `complete` is completion/complete.
+ * `read` is resources/read or skills/get, `complete` is completion/complete,
+ * and `subscribe` is events/poll or events/stream.
  */
 export type McpAuthorizeOperation =
-  "list" | "call" | "get" | "read" | "complete";
+  "list" | "call" | "get" | "read" | "complete" | "subscribe";
 
-/** Policy context includes skill catalogs, which are not MCP middleware methods. */
+/** Policy context includes skill and event catalogs, which are not MCP middleware methods. */
 export type McpAuthorizeContext =
   | McpMiddlewareContext
   | (RequestContext & {
@@ -104,6 +117,17 @@ export type McpAuthorizeContext =
   | (RequestContext & {
       readonly method: "skills/get";
       readonly params: Readonly<{ uri: string }>;
+    })
+  | (RequestContext & {
+      readonly method: "events/list";
+      readonly params: Readonly<{ cursor?: string }>;
+    })
+  | (RequestContext & {
+      readonly method: "events/poll" | "events/stream";
+      readonly params: Readonly<{
+        name: string;
+        arguments: Readonly<Record<string, unknown>>;
+      }>;
     });
 
 /**

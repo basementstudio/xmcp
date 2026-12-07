@@ -1,0 +1,173 @@
+---
+title: "Events"
+metadataTitle: "Events | xmcp Documentation"
+publishedAt: "2026-12-07"
+summary: "Publish event types from your xmcp MCP server. Files in src/events are served through the MCP Events extension so clients can poll or stream new occurrences."
+description: "Events let clients subscribe to things that happen on your server, served through the MCP Events extension with poll and push delivery."
+relatedGuides:
+  - "mcp-events"
+  - "mcp-caching-and-subscriptions"
+---
+
+`xmcp` automatically detects event types under the `/src/events/` directory and serves them through the [MCP Events extension](https://modelcontextprotocol.io/extensions/events/overview) (`io.modelcontextprotocol/events`). This path can be configured in your `xmcp.config.ts` file.
+
+A tool answers when the client asks. An event lets the client learn that something happened, such as a new order, a failed deploy, or an incoming message, without calling a tool in a loop.
+
+## Event structure
+
+Each file exports metadata, the subscription arguments, the payload shape, and at least one delivery function. This one comes from the [events example](https://github.com/basementstudio/xmcp/tree/main/examples/events-http), where `src/orders.ts` simulates an order feed that places one order every five seconds:
+
+```typescript title="src/events/order-created.ts"
+import { z } from "zod";
+import type {
+  EventMetadata,
+  EventPollHandler,
+  EventStreamHandler,
+  InferSchema,
+} from "xmcp";
+
+import {
+  latestSequence,
+  ORDER_INTERVAL_MS,
+  orderAt,
+  resumeAfter,
+  untilOrder,
+} from "../orders";
+
+export const metadata: EventMetadata = {
+  name: "order.created",
+  description: "Fires when a customer places an order",
+};
+
+export const schema = {
+  minTotal: z
+    .number()
+    .nonnegative()
+    .optional()
+    .describe("Only report orders at or above this total"),
+};
+
+export const payloadSchema = {
+  orderId: z.string(),
+  total: z.number(),
+  currency: z.string(),
+  createdAt: z.string().describe("ISO 8601 time the order was placed"),
+};
+
+type Arguments = InferSchema<typeof schema>;
+type Payload = InferSchema<typeof payloadSchema>;
+
+function toEvent(sequence: number) {
+  const order = orderAt(sequence);
+  return { eventId: order.orderId, timestamp: order.createdAt, data: order };
+}
+
+export const poll: EventPollHandler<Arguments, Payload> = (
+  { minTotal = 0 },
+  { cursor, maxEvents = 50, maxAgeMs }
+) => {
+  const { lastSeen, truncated } = resumeAfter(cursor, maxAgeMs);
+  const latest = latestSequence();
+  const events = [];
+  let sequence = lastSeen;
+  while (sequence < latest && events.length < maxEvents) {
+    sequence += 1;
+    if (orderAt(sequence).total >= minTotal) events.push(toEvent(sequence));
+  }
+  return {
+    events,
+    cursor: String(sequence),
+    truncated,
+    hasMore: sequence < latest,
+    nextPollMs: ORDER_INTERVAL_MS,
+  };
+};
+
+export const stream: EventStreamHandler<Arguments, Payload> = async function* (
+  { minTotal = 0 },
+  { cursor, maxAgeMs, signal }
+) {
+  const { lastSeen, truncated } = resumeAfter(cursor, maxAgeMs);
+  yield { cursor: String(lastSeen), truncated };
+
+  let sequence = lastSeen + 1;
+  while (!signal.aborted) {
+    await untilOrder(sequence, signal);
+    if (signal.aborted) return;
+    if (orderAt(sequence).total >= minTotal) {
+      yield { ...toEvent(sequence), cursor: String(sequence) };
+    } else {
+      yield { cursor: String(sequence) };
+    }
+    sequence += 1;
+  }
+};
+```
+
+- `metadata.name` is the event type name. It defaults to the file name without its extension. `description`, `tags`, `enabled` and `_meta` work as they do for tools.
+- `schema` describes the subscription arguments and becomes the event's `inputSchema`. Arguments are validated before your function runs.
+- `payloadSchema` describes `data` and becomes the event's `payloadSchema`.
+- `poll`, `stream` or both decide the delivery modes the event advertises.
+
+Both forms of schema that [tools](/docs/core-concepts/tools) accept work here: a `{ field: schema }` map or a complete object schema.
+
+## Cursors
+
+A cursor is an opaque string your code produces. It marks the last position a client has seen, and the client sends it back on the next request. Encode everything you need to resume in it, such as an upstream message ID or offset, so the server keeps no state between requests.
+
+- `cursor: null` means "start from now". Return the current position with no events.
+- When a cursor is too old to replay, start from the oldest position you still have, or from now, and set `truncated: true`. A gap is never an error.
+- `maxAgeMs` asks you not to replay events older than that many milliseconds.
+
+## Poll delivery
+
+`poll` answers `events/poll`. It receives the arguments and `{ cursor, maxEvents, maxAgeMs, signal }`, and returns:
+
+| Field        | Description                                                                 |
+| ------------ | --------------------------------------------------------------------------- |
+| `events`     | Occurrences since `cursor`: `eventId`, `timestamp` (ISO 8601), `data`.      |
+| `cursor`     | The position after the last event, or after the last position you checked.  |
+| `hasMore`    | `true` when more events are ready and the client should poll again at once. |
+| `truncated`  | `true` when events between `cursor` and the result were skipped.            |
+| `nextPollMs` | The interval you recommend before the next poll.                            |
+
+Use the upstream's stable ID as `eventId`, so clients can drop duplicates. Polling works on every transport, including Cloudflare Workers and serverless platforms.
+
+## Push delivery
+
+`stream` answers `events/stream`. It is an async generator that receives the arguments and `{ cursor, maxAgeMs, signal }` and yields two kinds of values:
+
+- An event: `{ eventId, timestamp, data, cursor }`. It is delivered as `notifications/events/event`.
+- A position: `{ cursor, truncated? }`. It moves the cursor reported in heartbeats without delivering an event. A position with `truncated: true` tells the client that events were skipped.
+
+xmcp confirms the subscription with `notifications/events/active` when your generator yields its first value. Yield the starting position first so the client gets a cursor right away. An error thrown before the first value becomes a JSON-RPC error and no stream is opened. An error thrown later ends the stream with `notifications/events/terminated`.
+
+While the stream is open, xmcp sends `notifications/events/heartbeat` with the latest cursor whenever no other message went out for the granted interval. The default interval is 30 seconds. Clients can ask for a value between 5 and 55 seconds. When the client disconnects or cancels, `signal` aborts and xmcp stops iterating your generator. Pass `signal` to anything that waits.
+
+Push delivery holds one HTTP response or STDIO request open per subscription. It is not offered on Cloudflare Workers, which answer every request with JSON. There, an event with only `stream` is skipped with a warning.
+
+## What gets served
+
+When at least one event exists, the server:
+
+- Declares `capabilities.extensions["io.modelcontextprotocol/events"]` in `server/discover` and `initialize`.
+- Answers `events/list` with every event type, its delivery modes and JSON schemas.
+- Answers `events/poll` for events that export `poll`, and `events/stream` for events that export `stream`.
+
+An unknown event name returns error `-32023`. A delivery mode the event does not offer returns `-32026`. Invalid arguments return `-32602`.
+
+Servers without events are unchanged.
+
+## Visibility and authorization
+
+Events follow the [components](/docs/configuration/components) configuration: name and tag rules decide which events are served.
+
+The [authorization policy](/docs/guides/authentication#authorize-components) receives each event as a component of type `"event"`. `events/list` uses operation `"list"`, and `events/poll` and `events/stream` use operation `"subscribe"`. A denied event is omitted from listings, and subscribing to it matches an unknown event. Events do not run through MCP middleware.
+
+## Not supported yet
+
+- Webhook delivery (`events/subscribe` and `events/unsubscribe`). It needs subscriptions stored on the server, endpoint verification and outbound delivery with retries.
+- `notifications/events/list_changed`. The set of events is fixed at build time.
+- `Mcp-Name` and `Mcp-Param-*` header validation for events.
+
+See the runnable [events example](https://github.com/basementstudio/xmcp/tree/main/examples/events-http) for a server with one event type and curl requests for each method.

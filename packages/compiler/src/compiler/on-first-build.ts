@@ -25,11 +25,12 @@ export function onFirstBuild(xmcpConfig: XmcpConfigOutputSchema) {
 }
 
 function logBuildSummary() {
-  const { toolPaths, promptPaths, resourcePaths, skills } =
+  const { toolPaths, promptPaths, resourcePaths, eventPaths, skills } =
     compilerContext.getContext();
   const toolsCount = toolPaths.size;
   const promptsCount = promptPaths.size;
   const resourcesCount = resourcePaths.size;
+  const eventsCount = eventPaths.size;
   const skillsCount = skills?.length ?? 0;
 
   const parts: string[] = [];
@@ -44,6 +45,12 @@ function logBuildSummary() {
   if (resourcesCount > 0) {
     parts.push(
       `${chalk.bold(resourcesCount)} resource${resourcesCount !== 1 ? "s" : ""}`
+    );
+  }
+
+  if (eventsCount > 0) {
+    parts.push(
+      `${chalk.bold(eventsCount)} event${eventsCount !== 1 ? "s" : ""}`
     );
   }
 

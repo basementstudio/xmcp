@@ -2,11 +2,11 @@
 title: "Custom Directories"
 metadataTitle: "Custom Directories | xmcp Documentation"
 publishedAt: "2025-07-06"
-summary: "Customize where xmcp looks for tools, prompts, resources, and skills — relocate the default directories or add multiple source paths for your MCP server."
-description: "Customize where xmcp looks for tools, prompts, resources, and skills."
+summary: "Customize where xmcp looks for tools, prompts, resources, skills, and events — relocate the default directories or add multiple source paths for your MCP server."
+description: "Customize where xmcp looks for tools, prompts, resources, skills, and events."
 ---
 
-Customize where `xmcp` looks for tools, prompts, resources, and skills by configuring the `paths` option. If not specified, these are the defaults:
+Customize where `xmcp` looks for tools, prompts, resources, skills, and events by configuring the `paths` option. If not specified, these are the defaults:
 
 ```typescript title="xmcp.config.ts"
 const config: XmcpConfig = {
@@ -15,6 +15,7 @@ const config: XmcpConfig = {
     prompts: "src/prompts",
     resources: "src/resources",
     skills: true,
+    events: true,
   },
 };
 
@@ -42,6 +43,10 @@ export default config;
 The [skills](/docs/core-concepts/skills) directory is optional. With the default, `skills: true`, `xmcp` reads `src/skills` when it exists: every directory there with a `SKILL.md` is served as a skill, and any other file or directory is skipped with a warning. A project without a `src/skills` directory builds as usual and serves no skills.
 
 Setting `skills` to a path, including `"src/skills"`, makes the directory required: it has to exist, and the build fails for any entry in it that is not a valid skill. Set `skills` to `false` to ignore the directory.
+
+## Events directory
+
+The [events](/docs/core-concepts/events) directory is optional too. With the default, `events: true`, `xmcp` reads `src/events` when it exists and serves every file that exports a `poll` or `stream` function. Other files there are skipped with a warning. Setting `events` to a path makes the directory required, and `false` ignores it.
 
 ## Troubleshooting
 

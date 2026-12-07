@@ -14,8 +14,32 @@ export function generateImportCode(): string {
   // Skill files are embedded as data on every target: there is no module to
   // import, and Cloudflare Workers has no filesystem to read them from later.
   return `${generateModuleImportCode()}
+${generateEventImportCode()}
 export const skills = ${JSON.stringify(skills ?? [])};
 `;
+}
+
+function generateEventImportCode(): string {
+  const { eventPaths, platforms } = compilerContext.getContext();
+  const paths = Array.from(eventPaths).map((p) => p.replace(/\\/g, "/"));
+
+  if (platforms?.cloudflare) {
+    const imports = paths.map(
+      (path) => `import * as ${pathToIdentifier(path)} from "../${path}";`
+    );
+    const entries = paths.map(
+      (path) => `"${path}": () => Promise.resolve(${pathToIdentifier(path)}),`
+    );
+    return `${imports.join("\n")}
+export const events = {
+${entries.join("\n")}
+};`;
+  }
+
+  const entries = paths.map((path) => `"${path}": () => import("../${path}"),`);
+  return `export const events = {
+${entries.join("\n")}
+};`;
 }
 
 function generateModuleImportCode(): string {

@@ -57,6 +57,7 @@ export type ResolvedPathsConfig = {
   prompts: string | null;
   resources: string | null;
   skills: string | null;
+  events: string | null;
 };
 
 export function getResolvedPathsConfig(
@@ -69,6 +70,7 @@ export function getResolvedPathsConfig(
       prompts: DEFAULT_PATHS.prompts,
       resources: DEFAULT_PATHS.resources,
       skills: DEFAULT_PATHS.skills,
+      events: DEFAULT_PATHS.events,
     };
   }
 
@@ -77,6 +79,7 @@ export function getResolvedPathsConfig(
     prompts: DEFAULT_PATHS.prompts,
     resources: DEFAULT_PATHS.resources,
     skills: DEFAULT_PATHS.skills,
+    events: DEFAULT_PATHS.events,
   };
 
   // Handle tools path
@@ -107,6 +110,12 @@ export function getResolvedPathsConfig(
     resolvedPaths.skills = userPaths.skills ? DEFAULT_PATHS.skills : null;
   } else if (typeof userPaths.skills === "string") {
     resolvedPaths.skills = userPaths.skills;
+  }
+
+  if (typeof userPaths.events === "boolean") {
+    resolvedPaths.events = userPaths.events ? DEFAULT_PATHS.events : null;
+  } else if (typeof userPaths.events === "string") {
+    resolvedPaths.events = userPaths.events;
   }
 
   return resolvedPaths;

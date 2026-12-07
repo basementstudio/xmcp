@@ -10,6 +10,7 @@ export type {
   McpAuthorizeContext,
   McpAuthorizeOperation,
   McpComponentMetadata,
+  McpEventMetadata,
   McpMiddleware,
   McpMiddlewareContext,
   McpMiddlewareMethod,
@@ -36,6 +37,22 @@ export type {
   GetPromptResult,
 } from "./types/prompt";
 export type { ResourceMetadata, ResourceCompletions } from "./types/resource";
+export type {
+  EventData,
+  EventDeliveryMode,
+  EventMetadata,
+  EventOccurrence,
+  EventPayloadSchema,
+  EventPollContext,
+  EventPollHandler,
+  EventPollResult,
+  EventSchema,
+  EventStreamContext,
+  EventStreamHandler,
+  EventStreamItem,
+  EventStreamPosition,
+  StreamedEvent,
+} from "./types/event";
 export type { UIMetadata } from "./types/ui-meta";
 
 export type { XmcpConfigInputSchema as XmcpConfig } from "./config/index";

@@ -1,0 +1,24 @@
+{
+  "name": "events-http",
+  "private": true,
+  "type": "module",
+  "description": "Publish event types from an xmcp server with the MCP Events extension",
+  "keywords": [
+    "events",
+    "poll",
+    "stream",
+    "http"
+  ],
+  "scripts": {
+    "build": "xmcp build",
+    "dev": "xmcp dev",
+    "start": "node dist/http.js"
+  },
+  "dependencies": {
+    "xmcp": "workspace:*",
+    "zod": "^4.0.10"
+  },
+  "devDependencies": {
+    "@xmcp-dev/compiler": "workspace:*"
+  }
+}
