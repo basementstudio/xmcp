@@ -44,8 +44,7 @@ export const schema = {
     .number()
     .nonnegative()
     .optional()
-    .describe("Only report orders at or above this total")
-    .meta({ "x-mcp-header": "Min-Total" }),
+    .describe("Only report orders at or above this total"),
 };
 
 export const payloadSchema = {
@@ -159,22 +158,6 @@ An unknown event name returns error `-32023`. A delivery mode the event does not
 
 Servers without events are unchanged.
 
-## Routing headers
-
-Over Streamable HTTP, clients on the 2026-07-28 protocol send the event name in an `Mcp-Name` header so proxies can route a request without reading its body. xmcp checks that header on `events/poll` and `events/stream` and rejects a missing or different value with error `-32020` (`HeaderMismatch`).
-
-To expose an argument as a header too, add `x-mcp-header` to its schema. With zod 4, use `.meta()`:
-
-```typescript
-export const schema = {
-  region: z.string().meta({ "x-mcp-header": "Region" }),
-};
-```
-
-The client then sends `Mcp-Param-Region` with the argument's value, and xmcp rejects a request whose header is missing or disagrees with `arguments`. Numbers are compared numerically, and values encoded as `=?base64?…?=` are decoded first. Header values are visible to every proxy on the way, so do not annotate sensitive arguments.
-
-The checks apply only to 2026-07-28 HTTP requests. Older clients and STDIO do not send these headers and are not checked. The spec asks for HTTP status 400 on a mismatch; xmcp returns the `-32020` JSON-RPC error with status 200, because the check runs inside the request handler and the SDK answers handler errors with 200.
-
 ## Visibility and authorization
 
 Events follow the [components](/docs/configuration/components) configuration: name and tag rules decide which events are served.
@@ -185,5 +168,6 @@ The [authorization policy](/docs/guides/authentication#authorize-components) rec
 
 - Webhook delivery (`events/subscribe` and `events/unsubscribe`). It needs subscriptions stored on the server, endpoint verification and outbound delivery with retries.
 - `notifications/events/list_changed`. The set of events is fixed at build time.
+- `Mcp-Name` and `Mcp-Param-*` header validation for events.
 
 See the runnable [events example](https://github.com/basementstudio/xmcp/tree/main/examples/events-http) for a server with one event type and curl requests for each method.

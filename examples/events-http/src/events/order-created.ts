@@ -24,8 +24,7 @@ export const schema = {
     .number()
     .nonnegative()
     .optional()
-    .describe("Only report orders at or above this total")
-    .meta({ "x-mcp-header": "Min-Total" }),
+    .describe("Only report orders at or above this total"),
 };
 
 export const payloadSchema = {

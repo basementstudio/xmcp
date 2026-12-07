@@ -62,7 +62,6 @@ curl http://localhost:3001/mcp \
   -H 'MCP-Protocol-Version: 2026-07-28' \
   -H 'Mcp-Method: events/poll' \
   -H 'Mcp-Name: order.created' \
-  -H 'Mcp-Param-Min-Total: 100' \
   -d "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"events/poll\",\"params\":{\"name\":\"order.created\",\"arguments\":{\"minTotal\":100},\"cursor\":null,$META}}"
 ```
 
@@ -70,10 +69,6 @@ Wait a few seconds and poll again with the returned `cursor` in place of `null`.
 The result holds the orders placed since then, a new `cursor`, and
 `nextPollMs`. A cursor older than an hour returns the oldest retained orders with
 `truncated: true`.
-
-`minTotal` is marked with `x-mcp-header` in `src/events/order-created.ts`, so a
-request that passes it also sends `Mcp-Param-Min-Total`. Drop that header, or
-change `Mcp-Name`, and the server answers with error `-32020` (`HeaderMismatch`).
 
 ## Stream
 
