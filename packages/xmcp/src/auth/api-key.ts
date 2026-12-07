@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction, RequestHandler } from "express";
+import { timingSafeEqual } from "node:crypto";
 import { z } from "zod/v3";
 
 const apiKeyAuthMiddlewareConfigSchema = z
@@ -29,6 +30,12 @@ const apiKeyAuthMiddlewareConfigSchema = z
   );
 
 const errorMessage = "Unauthorized: Missing or invalid API key";
+
+function safeEqual(a: string, b: string): boolean {
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
+  return left.length === right.length && timingSafeEqual(left, right);
+}
 
 type StaticApiKeyConfig = {
   /** The static API key to validate against */
@@ -104,7 +111,7 @@ export function apiKeyAuthMiddleware(
       res.status(401).json({ error: errorMessage });
       return;
     }
-    if ("apiKey" in config && apiKeyHeader !== apiKey) {
+    if ("apiKey" in config && !safeEqual(apiKeyHeader, apiKey as string)) {
       res.status(401).json({ error: errorMessage });
       return;
     }
