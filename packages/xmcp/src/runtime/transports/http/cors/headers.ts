@@ -1,18 +1,8 @@
 import type { CorsConfig } from "@/config";
 
-const MCP_PARAM_HEADER = /^mcp-param-[!#$%&'*+.^_`|~0-9a-z-]+$/i;
-
-function requestedMcpParamHeaders(requestedHeaders?: string | null): string[] {
-  return (requestedHeaders ?? "")
-    .split(",")
-    .map((header) => header.trim())
-    .filter((header) => MCP_PARAM_HEADER.test(header));
-}
-
 export function buildCorsHeaders(
   config: CorsConfig,
-  requestOrigin?: string | null,
-  requestedHeaders?: string | null
+  requestOrigin?: string | null
 ): Record<string, string> {
   const headers: Record<string, string> = {};
 
@@ -44,10 +34,7 @@ export function buildCorsHeaders(
     headers["Access-Control-Allow-Headers"] = Array.isArray(
       config.allowedHeaders
     )
-      ? [
-          ...config.allowedHeaders,
-          ...requestedMcpParamHeaders(requestedHeaders),
-        ].join(",")
+      ? config.allowedHeaders.join(",")
       : String(config.allowedHeaders);
   }
 

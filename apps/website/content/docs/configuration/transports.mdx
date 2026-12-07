@@ -111,8 +111,6 @@ const config: XmcpConfig = {
 export default config;
 ```
 
-When `allowedHeaders` is a list, a preflight that asks for `Mcp-Param-*` headers also gets those names allowed. Clients send them for [event arguments marked with `x-mcp-header`](/docs/core-concepts/events#routing-headers), and their names depend on your events, so they cannot be listed ahead of time.
-
 ## STDIO transport
 
 The `stdio` configuration customizes the STDIO transport. Set it to `true` to use defaults, or provide an object to override specific options:

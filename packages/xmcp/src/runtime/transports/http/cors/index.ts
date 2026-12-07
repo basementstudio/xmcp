@@ -10,10 +10,9 @@ import { buildCorsHeaders } from "./headers";
 export function setHeaders(
   res: ServerResponse,
   config: CorsConfig,
-  origin?: string,
-  requestedHeaders?: string
+  origin?: string
 ): void {
-  const headers = buildCorsHeaders(config, origin, requestedHeaders);
+  const headers = buildCorsHeaders(config, origin);
   for (const [key, value] of Object.entries(headers)) {
     res.setHeader(key, value);
   }
@@ -23,12 +22,7 @@ export function cors(config: CorsConfig): RequestHandler {
   return (req: Request, res: Response, next: NextFunction) => {
     const requestOrigin = req.headers.origin;
 
-    setHeaders(
-      res,
-      config,
-      requestOrigin,
-      req.headers["access-control-request-headers"]
-    );
+    setHeaders(res, config, requestOrigin);
 
     if (req.method === "OPTIONS") {
       res.status(204).end();
