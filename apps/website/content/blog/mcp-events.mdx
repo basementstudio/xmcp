@@ -7,7 +7,7 @@ topic: "building"
 date: "2026-12-07"
 textureImage: "/textures/text6.png"
 ogTitle: "MCP Events"
-ogDescription: "xmcp supports MCP Events natively. Add a file to src/events that exports poll or stream, and clients get new events."
+ogDescription: "How event delivery works, which mode to offer, and a runnable example to build your first event type."
 ---
 
 Tools answer when a client asks. Events tell a client that something happened: an order came in, a deploy failed, a message arrived. The [MCP Events extension](https://modelcontextprotocol.io/extensions/events/overview) (`io.modelcontextprotocol/events`) gives servers a standard way to publish them, so agents stop calling a "check for new orders" tool in a loop.
