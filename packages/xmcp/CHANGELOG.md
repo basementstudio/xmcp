@@ -1,5 +1,15 @@
 # xmcp
 
+## 1.15.0
+
+### Minor Changes
+
+- 920ab2e: Serve event types through the MCP Events extension (`io.modelcontextprotocol/events`). Files under `src/events` (configurable with `paths.events`) export `metadata`, `schema`, `payloadSchema`, and a `poll` and/or `stream` function. They are published through `events/list`, with poll delivery on `events/poll` and push delivery on `events/stream`. Webhook delivery is not supported yet.
+
+  `src/events` is now read by default: files there that export `poll` or `stream` are served to MCP clients, and other files are skipped with a warning. Set `paths.events` to `false` if the directory is not for events.
+
+- 221e2eb: Serve the MCP Server Card at `<endpoint>/server-card` (for example `/mcp/server-card`), the location SEP-2127 recommends, in addition to `/.well-known/mcp/server-card.json`. Card responses now include the CORS headers the spec requires.
+
 ## 1.14.0
 
 ### Minor Changes
