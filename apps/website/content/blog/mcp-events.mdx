@@ -1,13 +1,13 @@
 ---
 title: "MCP events: let clients poll or stream what happens on your server"
-description: "Publish event types from an MCP server with the Events extension, and serve poll and push delivery with xmcp."
+description: "xmcp supports MCP Events natively. Add a file to src/events that exports poll or stream, and clients get new events."
 summary: "What the MCP Events extension adds, how poll and push delivery differ, and how to publish an event type from an xmcp server by adding one file."
 category: "guides"
 topic: "building"
 date: "2026-12-07"
 textureImage: "/textures/text6.png"
-ogTitle: "MCP events with xmcp"
-ogDescription: "What MCP events are, poll vs push delivery, and how to publish one from xmcp with a single file."
+ogTitle: "MCP Events"
+ogDescription: "How event delivery works, which mode to offer, and a runnable example to build your first event type."
 ---
 
 Tools answer when a client asks. Events tell a client that something happened: an order came in, a deploy failed, a message arrived. The [MCP Events extension](https://modelcontextprotocol.io/extensions/events/overview) (`io.modelcontextprotocol/events`) gives servers a standard way to publish them, so agents stop calling a "check for new orders" tool in a loop.
