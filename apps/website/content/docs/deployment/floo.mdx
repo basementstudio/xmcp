@@ -1,0 +1,65 @@
+---
+title: "Floo"
+metadataTitle: "Floo Deployment | xmcp Documentation"
+publishedAt: "2026-12-09"
+summary: "Deploy your xmcp MCP server to Floo, where your agent builds and runs production web apps with managed hosting, Postgres, auth, scheduled jobs, and storage."
+description: "Deploy your xmcp application to Floo."
+relatedGuides:
+  - "deploy-mcp-server-production"
+  - "mcp-server-observability-tracing"
+---
+
+Floo can run your xmcp server as a production Node.js service, exposing your tools over Streamable HTTP. Floo is built for agents: your agent deploys and manages the app through the [Floo MCP server](https://getfloo.com/docs/guides/mcp), with hosting, Postgres, auth, scheduled jobs, and storage handled by the platform.
+
+Start with an existing standalone xmcp project or create one with `pnpm create xmcp-app@latest`, choosing HTTP transport. The [HTTP transport example](https://github.com/basementstudio/xmcp/tree/main/examples/http-transport) demonstrates the server and build scripts used here.
+
+## Configure your server
+
+Set the HTTP host to `0.0.0.0` so Floo can reach your server:
+
+```typescript title="xmcp.config.ts"
+import type { XmcpConfig } from "xmcp";
+
+const config: XmcpConfig = {
+  http: {
+    host: "0.0.0.0",
+  },
+};
+
+export default config;
+```
+
+Keep your existing tools and other configuration. The default HTTP port is `3001` and the default MCP endpoint is `/mcp`.
+
+Ensure your `package.json` includes these scripts and Node.js version, then commit your project and lockfile to GitHub:
+
+```json title="package.json"
+{
+  "engines": {
+    "node": "26.x"
+  },
+  "scripts": {
+    "build": "xmcp build",
+    "start": "node dist/http.js"
+  }
+}
+```
+
+The build requires the `@xmcp-dev/compiler` development dependency included by the scaffolder. Install development dependencies during the build.
+
+## Deploy with your agent
+
+1. Connect your agent to Floo: add the Floo MCP server at `https://api.getfloo.com/mcp` to your agent's MCP configuration, signing in with OAuth or an `Authorization: Bearer` header using your Floo API key (the `FLOO_KEY` environment variable).
+2. Ask your agent to deploy your xmcp project to Floo from its repository, using `pnpm run build` as the build command and `node dist/http.js` as the start command. For a project using npm, use `npm run build` instead.
+3. Set `PORT` to `3001` and add any environment variables or secrets your tools need as Floo environment variables. This matches xmcp's default HTTP port. If you configure a different `http.port`, use that value for `PORT` and rebuild; the HTTP port is compiled into the server.
+4. Point health checks at `/health`, xmcp's built-in health endpoint. Floo surfaces the deploy status and logs through the same MCP tools your agent used to deploy.
+
+Your MCP endpoint is `https://<your-floo-app-domain>/mcp`. If you customized `http.endpoint`, use that path instead. Add this URL to an [MCP client](/docs/getting-started/connecting) to list and call your tools.
+
+You can also check that the server is running with:
+
+```bash
+curl https://<your-floo-app-domain>/health
+```
+
+Learn more in the [Floo documentation](https://getfloo.com/docs/guides/mcp).
