@@ -564,6 +564,9 @@ export async function publishNanoPayment(
     return { valid: false, error: "Nano block has already been used" };
   }
 
+  // Set once the node has taken the block with `process`: from then on the
+  // payer's funds are on the ledger, so a failed read-back names the hash
+  let publishedHere = false;
   try {
     const existing = (await rpc({
       action: "block_info",
@@ -623,6 +626,7 @@ export async function publishNanoPayment(
       if (String(published.hash).toUpperCase() !== hash) {
         return { valid: false, error: "Nano node published a different block" };
       }
+      publishedHere = true;
     } else if (existing.error) {
       throw new Error(`Nano RPC error: ${existing.error}`);
     }
@@ -658,7 +662,16 @@ export async function publishNanoPayment(
       maxPaymentAgeSeconds: options.maxPaymentAgeSeconds,
       orderId: options.orderId,
     });
-    if (result.valid || !NOT_YET_CONFIRMED.has(result.error)) return result;
+    if (result.valid) return result;
+    if (NOT_YET_CONFIRMED.has(result.error)) continue;
+    // The block was published and passed every check above, so a read that
+    // times out or fails now must not leave the payer without the hash: a
+    // bare RPC error would invite a second payment. A concurrent claim of the
+    // same block is reported as it is.
+    if (publishedHere && result.error !== "Nano block has already been used") {
+      return { valid: false, error: nanoBlockNotConfirmedError(hash) };
+    }
+    return result;
   }
   return { valid: false, error: nanoBlockNotConfirmedError(hash) };
 }

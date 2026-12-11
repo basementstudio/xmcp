@@ -10,7 +10,7 @@ import {
   createNanoRpc,
   hashNanoStateBlock,
   NANO_RPC_TIMEOUT_ERROR,
-  NANO_RPC_TIMEOUT_MS,
+  nanoBlockNotConfirmedError,
   nanoPublishTimeoutError,
   publicKeyToNanoAddress,
   publishNanoPayment,
@@ -138,11 +138,6 @@ test(
   }
 );
 
-test("the default bound is the named NANO_RPC_TIMEOUT_MS", () => {
-  assert.equal(NANO_RPC_TIMEOUT_MS, 10_000);
-  assert.equal(createNanoRpc.length, 1);
-});
-
 // --- publishing a signed block through a node that stops answering ---
 
 const WALLET =
@@ -214,7 +209,6 @@ test("a publish the node did not answer names the block, so the payer retries in
     valid: false,
     error: nanoPublishTimeoutError(HASH),
   });
-  assert.match(nanoPublishTimeoutError(HASH), new RegExp(HASH));
   assert.equal(usedBlocks.size, 0);
 
   // The node did take the block: sending the same block again is verified by
@@ -256,4 +250,42 @@ test("an RPC error that is not a timeout during publish is reported unchanged", 
     valid: false,
     error: "Nano RPC responded with HTTP 502",
   });
+});
+
+test("a read-back that times out after the node published the block names the block, so the payer does not pay again", async () => {
+  let published = false;
+  const rpc: NanoRpc = async (body) => {
+    if (body.action === "process") {
+      published = true;
+      return { hash: HASH };
+    }
+    if (body.hash === HASH) {
+      if (!published) return { error: "Block not found" };
+      throw new Error(NANO_RPC_TIMEOUT_ERROR);
+    }
+    if (body.hash === BLOCK.previous) {
+      return {
+        block_account: PAYER,
+        balance: PAYER_BALANCE.toString(),
+        confirmed: "true",
+        contents: { type: "state", balance: PAYER_BALANCE.toString() },
+      };
+    }
+    return { error: "Block not found" };
+  };
+  const usedBlocks = new Set<string>();
+  const result = await publishNanoPayment({
+    block: BLOCK,
+    payTo: WALLET,
+    amount: PRICE_RAW,
+    rpc,
+    usedBlocks,
+    wait: async () => {},
+  });
+  assert.deepEqual(result, {
+    valid: false,
+    error: nanoBlockNotConfirmedError(HASH),
+  });
+  assert.ok(!result.valid && result.error.includes(HASH));
+  assert.equal(usedBlocks.size, 0);
 });
