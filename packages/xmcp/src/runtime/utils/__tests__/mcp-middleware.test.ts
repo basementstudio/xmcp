@@ -14,7 +14,10 @@ import { z } from "zod/v3";
 
 import type { McpMiddleware } from "@/types/mcp-middleware";
 
-import { getRequestContext } from "../../contexts/request-context";
+import {
+  getRequestContext,
+  withRequestContext,
+} from "../../contexts/request-context";
 import {
   normalizeMcpMiddleware,
   registerWithMcpMiddleware,
@@ -31,6 +34,59 @@ function serverContext(): ServerContext {
     },
   } as unknown as ServerContext;
 }
+
+test("tools without middleware reuse the authorization scope and skip metadata snapshots", async () => {
+  const ctx = serverContext();
+  const handler = wrapToolWithMiddleware(
+    () => {
+      assert.equal(getRequestContext().get("value"), "from authorization");
+      return { content: [] };
+    },
+    {
+      name: "example",
+      get description(): string {
+        return assert.fail("unused metadata was read");
+      },
+    },
+    []
+  );
+  await withRequestContext(ctx, undefined, () => {
+    getRequestContext().set("value", "from authorization");
+    return handler({}, ctx);
+  });
+  assert.throws(
+    getRequestContext,
+    /only be used while handling an MCP request/
+  );
+});
+
+test("metadata snapshots preserve aliases, cycles and inherited key names", async () => {
+  const shared = { label: "original" };
+  const meta: Record<string, unknown> = {
+    ["__proto__"]: shared,
+    alias: shared,
+  };
+  meta.self = meta;
+  const handler = wrapToolWithMiddleware(
+    () => ({ content: [] }),
+    { name: "example", description: "Test tool", _meta: meta },
+    [
+      (ctx, next) => {
+        assert.equal(ctx.method, "tools/call");
+        const copy = ctx.tool.metadata._meta!;
+        assert.equal(Object.getPrototypeOf(copy), Object.prototype);
+        assert.ok(Object.hasOwn(copy, "__proto__"));
+        assert.equal(copy["__proto__"], copy.alias);
+        assert.equal(copy.self, copy);
+        assert.ok(Object.isFrozen(copy.alias));
+        assert.deepEqual(copy.alias, { label: "original" });
+        return next();
+      },
+    ]
+  );
+  shared.label = "changed";
+  await handler({}, serverContext());
+});
 
 test("middleware runs in order and shares one request scope with the tool and async helpers", async () => {
   const trace: string[] = [];

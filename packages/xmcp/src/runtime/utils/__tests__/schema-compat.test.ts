@@ -1,8 +1,10 @@
-import test from "node:test";
 import assert from "node:assert";
+import test from "node:test";
+
+import { completable, isCompletable } from "@modelcontextprotocol/server";
 import { z as zodV3 } from "zod/v3";
 import { z as zodV4 } from "zod/v4";
-import { completable, isCompletable } from "@modelcontextprotocol/server";
+
 import {
   assertObjectInputSchema,
   rawShapeToStandardSchema,
@@ -55,6 +57,22 @@ test("rawShapeToStandardSchema validates and converts zod v4 fields", async () =
     target: "draft-2020-12",
   });
   assert.strictEqual(jsonSchema.additionalProperties, false);
+});
+
+test("field maps preserve order across synchronous and asynchronous validators", async () => {
+  const schema = rawShapeToStandardSchema({
+    first: zodV3.number(),
+    second: zodV4.string().refine(async (value) => value === "ok"),
+    third: zodV4.string().min(2),
+  });
+  const validate = schema["~standard"].validate;
+  const input = { first: 1, second: "ok", third: "last" };
+  assert.deepStrictEqual(await validate(input), { value: input });
+  const invalid = await validate({ first: "1", second: "bad", third: "" });
+  assert.deepStrictEqual(
+    invalid.issues?.map((issue) => issue.path),
+    [["first"], ["second"], ["third"]]
+  );
 });
 
 test("rawShapeToStandardSchema preserves completable fields", () => {
@@ -124,6 +142,32 @@ test("toolSchemaToStandardSchema converts discriminated unions", () => {
     target: "draft-2020-12",
   });
   assert.ok(Array.isArray(jsonSchema.oneOf ?? jsonSchema.anyOf));
+});
+
+test("repeated registration checks a Zod object once and keeps listings fresh", (t) => {
+  const schema = zodV4.object({ q: zodV4.string() });
+  const convert = t.mock.method(schema["~standard"].jsonSchema, "input");
+  assertObjectInputSchema(schema, "search");
+  assertObjectInputSchema(schema, "search");
+  assert.strictEqual(convert.mock.callCount(), 1);
+
+  const { jsonSchema } = toolSchemaToStandardSchema(schema)["~standard"];
+  const options = { target: "draft-2020-12" } as const;
+  assert.notStrictEqual(jsonSchema.input(options), jsonSchema.input(options));
+  assert.strictEqual(convert.mock.callCount(), 3);
+});
+
+test("registration rechecks a Zod object with a new JSON Schema type override", (t) => {
+  const schema = zodV4.object({});
+  assertObjectInputSchema(schema, "search");
+  schema.register(zodV4.globalRegistry, { type: "string" });
+  t.after(() => {
+    zodV4.globalRegistry.remove(schema);
+  });
+  assert.throws(
+    () => assertObjectInputSchema(schema, "search"),
+    /got JSON Schema type "string"/
+  );
 });
 
 test("assertObjectInputSchema rejects non-object input schemas", () => {
