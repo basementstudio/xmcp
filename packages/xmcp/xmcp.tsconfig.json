@@ -27,6 +27,7 @@
     "src/index.ts",
     "src/node.ts",
     "src/client.ts",
+    "src/request-context.ts",
     "src/config/**/*.ts",
     "src/runtime/headers.ts"
   ]

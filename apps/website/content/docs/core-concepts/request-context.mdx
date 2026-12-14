@@ -6,8 +6,10 @@ description: "Access request metadata, share local values, and report progress f
 
 Use `getRequestContext()` inside a tool, prompt, resource, MCP middleware, or their async helpers to read the current request without passing extra arguments through each function.
 
+Import `getRequestContext` and the `RequestContext` type from `xmcp/request-context` to keep the server bundle small. The root `xmcp` export still works. Other runtime imports from `xmcp` can bring the full entry point into the bundle. Type-only imports have no effect on bundle size.
+
 ```typescript title="src/tools/request-context.ts"
-import { getRequestContext } from "xmcp";
+import { getRequestContext } from "xmcp/request-context";
 
 async function describeRequest() {
   const context = getRequestContext();
@@ -60,7 +62,7 @@ See the [middleware example](https://github.com/basementstudio/xmcp/tree/main/ex
 Use `context.set(key, value)` and `context.get<T>(key)` to share values between a handler, its middleware, and async helpers. Keys can be strings or symbols. Setting an existing key replaces its value; reading an unset key returns `undefined`.
 
 ```typescript title="src/tools/request-count.ts"
-import { getRequestContext } from "xmcp";
+import { getRequestContext } from "xmcp/request-context";
 
 const countKey = Symbol("count");
 

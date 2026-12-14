@@ -2,14 +2,15 @@
  * This script builds the runtime files. It's not the compiler itself.
  */
 
-import path from "path";
-import { fileURLToPath } from "url";
-import { TsCheckerRspackPlugin } from "ts-checker-rspack-plugin";
-import { rspack, RspackOptions, EntryObject } from "@rspack/core";
-import { runtimeOutputPath, srcPath } from "./constants";
+import { EntryObject, rspack, RspackOptions } from "@rspack/core";
 import chalk from "chalk";
-import { runCompiler } from "./compiler-manager";
 import fs from "fs-extra";
+import path from "path";
+import { TsCheckerRspackPlugin } from "ts-checker-rspack-plugin";
+import { fileURLToPath } from "url";
+
+import { runCompiler } from "./compiler-manager";
+import { runtimeOutputPath, srcPath } from "./constants";
 
 const mode =
   process.env.NODE_ENV === "production" ? "production" : "development";
@@ -35,30 +36,17 @@ for (const root of runtimeRoots) {
   entry[root.name] = path.join(srcPath, "runtime", root.path);
 }
 
-// Node.js runtime bundle config
-const config: RspackOptions = {
-  name: "runtime-node",
-  entry,
-  mode: "production",
-  devtool: false,
-  target: "node",
-  externalsPresets: { node: true },
-  externals: {
-    "@rspack/core": "@rspack/core",
-    "@nestjs/common": "@nestjs/common",
-    fastify: "fastify",
-  },
-  output: {
-    filename: "[name].js",
-    path: runtimeOutputPath,
-    globalObject: "this",
-    library: {
-      type: "umd",
-    },
-    clean: true,
-  },
-  module: {
+function runtimeModule(target: "node" | "webworker"): RspackOptions["module"] {
+  return {
     rules: [
+      // Only Node bundles can decode the embedded tables with node:zlib.
+      target === "node" && {
+        test: /[/\\](?:mime-db[/\\]db|iconv-lite[/\\]encodings[/\\]tables[/\\][^/\\]+)\.json$/,
+        type: "javascript/auto",
+        use: fileURLToPath(
+          new URL("./compress-lookup-table.cjs", import.meta.url)
+        ),
+      },
       {
         test: /\.ts$/,
         exclude: /node_modules/,
@@ -84,7 +72,32 @@ const config: RspackOptions = {
         },
       },
     ],
+  };
+}
+
+// Node.js runtime bundle config
+const config: RspackOptions = {
+  name: "runtime-node",
+  entry,
+  mode: "production",
+  devtool: false,
+  target: "node",
+  externalsPresets: { node: true },
+  externals: {
+    "@rspack/core": "@rspack/core",
+    "@nestjs/common": "@nestjs/common",
+    fastify: "fastify",
   },
+  output: {
+    filename: "[name].js",
+    path: runtimeOutputPath,
+    globalObject: "this",
+    library: {
+      type: "umd",
+    },
+    clean: true,
+  },
+  module: runtimeModule("node"),
   resolve: {
     extensions: [".tsx", ".ts", ".jsx", ".js", ".json"],
     alias: {
@@ -204,7 +217,7 @@ const cloudflareConfig: RspackOptions = {
     // The Node.js runtime build above owns `clean` for this folder.
     clean: false,
   },
-  module: config.module,
+  module: runtimeModule("webworker"),
   resolve: {
     // The MCP SDK's runtime shims pick the workerd-compatible JSON Schema
     // validator through the "workerd" exports condition.

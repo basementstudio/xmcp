@@ -141,6 +141,8 @@ EOF
 # --- Stage 2: shim happy path (HTTP consumer builds via project compiler) ----
 HTTP_APP="$WORK_DIR/consumer-http"
 prepare_consumer "xmcp-http" "$HTTP_APP"
+cp "$REPO_ROOT/examples/stateless-http/src/tools/describe-caller.ts" \
+  "$HTTP_APP/src/tools/describe-caller.ts"
 cp "$REPO_ROOT/examples/http-transport/src/tools/preview-input-required.ts" \
   "$HTTP_APP/src/tools/preview-input-required.ts"
 (cd "$HTTP_APP" && npm exec -c "xmcp build" >build.log 2>&1) \
@@ -206,6 +208,8 @@ MODERN_CALL_RES="$(modern_post 'tools/call' 'add' "{\"jsonrpc\":\"2.0\",\"id\":1
 echo "$MODERN_CALL_RES" | grep -q '"5"' || { echo "$MODERN_CALL_RES" >&2; fail "HTTP modern tools/call add(2,3)"; }
 MODERN_CLIENT_RES="$(modern_post 'tools/call' 'client-info' "{\"jsonrpc\":\"2.0\",\"id\":107,\"method\":\"tools/call\",\"params\":{\"name\":\"client-info\",\"arguments\":{},$MODERN_META}}")"
 echo "$MODERN_CLIENT_RES" | grep -q 'split-e2e-modern' || { echo "$MODERN_CLIENT_RES" >&2; fail "HTTP modern envelope client metadata"; }
+CONTEXT_RES="$(modern_post 'tools/call' 'describe-caller' "{\"jsonrpc\":\"2.0\",\"id\":108,\"method\":\"tools/call\",\"params\":{\"name\":\"describe-caller\",\"arguments\":{},$MODERN_META}}")"
+echo "$CONTEXT_RES" | grep -q 'split-e2e-modern' || { echo "$CONTEXT_RES" >&2; fail "xmcp/request-context shares the HTTP request scope"; }
 
 MRTR_FIRST="$(modern_post 'tools/call' 'preview-input-required' "{\"jsonrpc\":\"2.0\",\"id\":104,\"method\":\"tools/call\",\"params\":{\"name\":\"preview-input-required\",\"arguments\":{\"theme\":\"night\"},$MODERN_META}}")"
 echo "$MRTR_FIRST" | grep -q '"resultType":"input_required"' || { echo "$MRTR_FIRST" >&2; fail "HTTP modern MRTR input_required"; }
