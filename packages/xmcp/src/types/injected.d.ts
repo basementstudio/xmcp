@@ -26,6 +26,7 @@ declare const INJECTED_MIDDLEWARE:
         | import("./mcp-middleware").McpMiddleware
         | import("./mcp-middleware").McpMiddleware[];
       authorize?: import("./mcp-middleware").McpAuthorize;
+      setup?: import("./mcp-middleware").McpServerSetup;
       default?:
         | import("./middleware").Middleware
         | import("./middleware").Middleware[]

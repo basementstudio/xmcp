@@ -27,6 +27,7 @@ import {
   reportResourceLoadIssues,
 } from "./resource-loader";
 import { addResourcesToServer } from "./resources";
+import { normalizeServerSetup } from "./server-setup";
 import { addSkillsToServer } from "./skills";
 import { loadToolModules, reportToolLoadIssues } from "./tool-loader";
 import { addToolsToServer } from "./tools";
@@ -102,6 +103,7 @@ export async function configureServer(
   const middlewareModule = await INJECTED_MIDDLEWARE?.();
   const middleware = normalizeMcpMiddleware(middlewareModule?.mcp);
   const authorize = normalizeAuthorize(middlewareModule?.authorize);
+  const setup = normalizeServerSetup(middlewareModule?.setup);
   // Older compilers do not inject this optional feature flag.
   const executionLogger =
     typeof OBSERVABILITY_CONFIG !== "undefined" && OBSERVABILITY_CONFIG.enabled
@@ -144,6 +146,7 @@ export async function configureServer(
     },
     authorize
   );
+  await setup?.(server);
   return server;
 }
 
