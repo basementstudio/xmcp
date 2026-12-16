@@ -225,7 +225,7 @@ A payment is accepted when the block:
 - is a confirmed state block with subtype `send`
 - sends to the configured `nano.wallet` (checksum validated)
 - sends at least the tool price (previous balance minus the block's balance)
-- was first seen by the node within `maxPaymentAge` seconds, when the node reports a timestamp
+- was first seen by the node within `maxPaymentAge` seconds (a block the node reports no arrival time for, `local_timestamp` 0 or missing, is refused)
 - has not already paid for another call on this server
 
 The block hash and payer are returned in `payment()` and in the `x402/payment-response` metadata. If the tool returns an error, the block can be used again for a retry.
