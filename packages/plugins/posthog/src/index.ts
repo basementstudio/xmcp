@@ -15,6 +15,7 @@ type WaitUntil = (promise: Promise<unknown>) => void;
 export interface PostHogAnalyticsOptions extends MCPAnalyticsOptions {
   client: PostHog;
   waitUntil?: WaitUntil;
+  sessionHeader?: boolean;
 }
 
 export interface PostHogAnalytics {
@@ -82,6 +83,7 @@ function deploymentBuild(): Pick<MCPAnalyticsOptions, "serverBuild"> {
 export function posthogAnalytics({
   client,
   waitUntil,
+  sessionHeader = true,
   ...options
 }: PostHogAnalyticsOptions): PostHogAnalytics {
   const requestAnalytics = new AsyncLocalStorage<McpAnalytics[]>();
@@ -94,7 +96,11 @@ export function posthogAnalytics({
 
   const middleware: Middleware = (request, response, next) => {
     if (typeof next !== "function") return;
-    if (request.method === "POST" && !request.headers[MCP_SESSION_HEADER]) {
+    if (
+      sessionHeader &&
+      request.method === "POST" &&
+      !request.headers[MCP_SESSION_HEADER]
+    ) {
       const token = sessionTokenForInitialize(request.body);
       if (token) {
         request.headers[MCP_SESSION_HEADER] = token;

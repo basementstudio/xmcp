@@ -153,7 +153,7 @@ export const setup: McpServerSetup = (server) => {
 };
 ```
 
-xmcp calls `setup` after it registers your components and the `mcp` and `authorize` chains, and before the server handles a request. Stateless HTTP and the adapters create a server for every request, so `setup` runs once per request: keep it fast, and don't carry request data between calls in module state. STDIO creates one server per process. An async `setup` is awaited. If it throws, the server is not created and the request fails. The [PostHog integration](/docs/integrations/posthog) uses this hook.
+xmcp calls `setup` after it registers your components and the `mcp` and `authorize` chains, and before the server handles a request. Stateless HTTP and the adapters create a server for every request, so `setup` runs once per request: keep it fast, and don't carry request data between calls in module state. STDIO creates one server per process. An async `setup` is awaited. If it throws, the server is not created and the request fails. Use `setup` to wrap or instrument the server, not to register tools, prompts, or resources: components registered there skip `authorize` and the `mcp` middleware. The [PostHog integration](/docs/integrations/posthog) uses this hook.
 
 The default HTTP export retains its existing transport behavior. STDIO loads the module to read `mcp`, `authorize`, and `setup` but does not invoke the default HTTP middleware. Keep module-level code safe to import on both transports.
 

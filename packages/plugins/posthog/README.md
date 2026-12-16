@@ -31,10 +31,11 @@ If `src/middleware.ts` already has a default export, add `analytics.middleware` 
 
 `posthogAnalytics` accepts every [`instrument()` option](https://posthog.com/docs/mcp-analytics) from `@posthog/mcp`, such as `identify`, `beforeSend`, and `sendInitializeEvent`, plus:
 
-| Option      | Description                                                                                           |
-| ----------- | ----------------------------------------------------------------------------------------------------- |
-| `client`    | Your `posthog-node` client. Required. Call `posthog.shutdown()` when the process exits.               |
-| `waitUntil` | Keeps the function running until the flush ends. Defaults to the Vercel request context when present. |
+| Option          | Description                                                                                                                                                                                            |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `client`        | Your `posthog-node` client. Required. Call `posthog.shutdown()` when the process exits.                                                                                                                |
+| `waitUntil`     | Keeps the function running until the flush ends. Defaults to the Vercel request context when present.                                                                                                  |
+| `sessionHeader` | Adds the `Mcp-Session-Id` token on `initialize`. Defaults to `true`. Set `false` to leave stateless HTTP responses unchanged; 2025-11-25 clients then lose client name and version after `initialize`. |
 
 `serverBuild` defaults to `VERCEL_GIT_COMMIT_SHA` when that variable is set.
 
