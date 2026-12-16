@@ -196,6 +196,12 @@ hash like a `payload.blockHash` payment. The node checks the signature and
 the work. A block that is already on the ledger is not published again. The
 only thing the plugin ever broadcasts is a block the payer signed.
 
+Each call to the node at a `nano.rpc` URL is abandoned after 10 seconds, so a
+node that stops answering fails the payment instead of holding the tool call
+open. If it stops answering while a block is being published, the error names
+the block hash, and the client retries with that block instead of paying
+again. Pass a function as `nano.rpc` to perform the calls yourself.
+
 By default the block hash is a bearer proof, and used hashes are kept in
 memory, so they are forgotten on restart and not shared between instances.
 Two opt-in settings close those gaps:

@@ -269,17 +269,43 @@ export async function nanoOrderCommitment(
 
 // --- RPC ---
 
-export function createNanoRpc(url: string): NanoRpc {
+/**
+ * How long one call to the Nano node may take, response body included. A
+ * `block_info` or `process` call to a healthy node answers in well under a
+ * second; without a bound, a node that accepts the connection and never
+ * answers holds the paid tool call open for as long as the client waits. Ten
+ * seconds is the same budget as the confirmation wait of `publishNanoPayment`.
+ */
+export const NANO_RPC_TIMEOUT_MS = 10_000;
+
+/** The error a call to the Nano node fails with when it takes too long */
+export const NANO_RPC_TIMEOUT_ERROR = "Nano RPC did not answer in time";
+
+function isNanoRpcTimeout(error: unknown): boolean {
+  return error instanceof Error && error.message === NANO_RPC_TIMEOUT_ERROR;
+}
+
+export function createNanoRpc(
+  url: string,
+  timeoutMs: number = NANO_RPC_TIMEOUT_MS
+): NanoRpc {
   return async (body) => {
-    const response = await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    if (!response.ok) {
-      throw new Error(`Nano RPC responded with HTTP ${response.status}`);
+    const signal = AbortSignal.timeout(timeoutMs);
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+        signal,
+      });
+      if (!response.ok) {
+        throw new Error(`Nano RPC responded with HTTP ${response.status}`);
+      }
+      return await response.json();
+    } catch (error) {
+      if (signal.aborted) throw new Error(NANO_RPC_TIMEOUT_ERROR);
+      throw error;
     }
-    return response.json();
   };
 }
 
@@ -475,6 +501,15 @@ export function nanoBlockNotConfirmedError(blockHash: string): string {
 }
 
 /**
+ * The error returned when the node stops answering while the block is being
+ * published. The block may be on the ledger, so it names the hash: sending the
+ * same `payload.block` again, or its `payload.blockHash`, cannot pay twice.
+ */
+export function nanoPublishTimeoutError(blockHash: string): string {
+  return `Nano node did not answer while publishing block ${blockHash}; it may still be published, so retry with the same payload.block or payload.blockHash ${blockHash} instead of paying again`;
+}
+
+/**
  * Accept a payment sent as a signed send block instead of a block hash, as
  * the x402 Nano exact scheme's clients do. The block is checked before
  * anything is sent to the node: it must be a send of the price to `payTo`
@@ -529,6 +564,9 @@ export async function publishNanoPayment(
     return { valid: false, error: "Nano block has already been used" };
   }
 
+  // Set once the node has taken the block with `process`: from then on the
+  // payer's funds are on the ledger, so a failed read-back names the hash
+  let publishedHere = false;
   try {
     const existing = (await rpc({
       action: "block_info",
@@ -564,11 +602,21 @@ export async function publishNanoPayment(
         };
       }
 
-      const published = (await rpc({
-        action: "process",
-        subtype: "send",
-        block: JSON.stringify(block),
-      })) as { hash?: string; error?: string } | null;
+      let published: { hash?: string; error?: string } | null;
+      try {
+        published = (await rpc({
+          action: "process",
+          subtype: "send",
+          block: JSON.stringify(block),
+        })) as { hash?: string; error?: string } | null;
+      } catch (error) {
+        // The node may have taken the block before it stopped answering, so
+        // the payer is told to retry with this block, not to sign a new one
+        if (isNanoRpcTimeout(error)) {
+          return { valid: false, error: nanoPublishTimeoutError(hash) };
+        }
+        throw error;
+      }
       if (!published || typeof published !== "object" || published.error) {
         return {
           valid: false,
@@ -578,6 +626,7 @@ export async function publishNanoPayment(
       if (String(published.hash).toUpperCase() !== hash) {
         return { valid: false, error: "Nano node published a different block" };
       }
+      publishedHere = true;
     } else if (existing.error) {
       throw new Error(`Nano RPC error: ${existing.error}`);
     }
@@ -613,7 +662,16 @@ export async function publishNanoPayment(
       maxPaymentAgeSeconds: options.maxPaymentAgeSeconds,
       orderId: options.orderId,
     });
-    if (result.valid || !NOT_YET_CONFIRMED.has(result.error)) return result;
+    if (result.valid) return result;
+    if (NOT_YET_CONFIRMED.has(result.error)) continue;
+    // The block was published and passed every check above, so a read that
+    // times out or fails now must not leave the payer without the hash: a
+    // bare RPC error would invite a second payment. A concurrent claim of the
+    // same block is reported as it is.
+    if (publishedHere && result.error !== "Nano block has already been used") {
+      return { valid: false, error: nanoBlockNotConfirmedError(hash) };
+    }
+    return result;
   }
   return { valid: false, error: nanoBlockNotConfirmedError(hash) };
 }
