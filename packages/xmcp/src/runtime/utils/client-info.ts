@@ -1,7 +1,8 @@
-import type { JsonRpcMessage } from "@/runtime/transports/http/base-streamable-http";
-import type { HttpHeaders } from "@/runtime/contexts/http-request-context";
-import type { McpClientInfo } from "@/types/client-info";
 import type { Implementation } from "@modelcontextprotocol/server";
+
+import type { HttpHeaders } from "@/runtime/contexts/http-request-context";
+import type { JsonRpcMessage } from "@/runtime/transports/http/base-streamable-http";
+import type { McpClientInfo } from "@/types/client-info";
 
 const isObject = (value: unknown): value is Record<string, unknown> => {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -64,11 +65,11 @@ export const extractClientInfoFromMessage = (
 export const extractClientInfoFromMessages = (
   payload: unknown
 ): McpClientInfo | undefined => {
-  const messages = Array.isArray(payload)
-    ? (payload as JsonRpcMessage[])
-    : ([payload] as JsonRpcMessage[]);
+  if (!Array.isArray(payload)) {
+    return extractClientInfoFromMessage(payload as JsonRpcMessage);
+  }
 
-  for (const message of messages) {
+  for (const message of payload) {
     const clientInfo = extractClientInfoFromMessage(message);
     if (clientInfo) {
       return clientInfo;
@@ -78,37 +79,26 @@ export const extractClientInfoFromMessages = (
   return undefined;
 };
 
-const getHeaderValue = (
-  headers: HttpHeaders,
-  headerName: string
-): string | undefined => {
-  const normalizedHeaderName = headerName.toLowerCase();
-
-  for (const [key, value] of Object.entries(headers)) {
-    if (key.toLowerCase() !== normalizedHeaderName) {
-      continue;
-    }
-
-    const headerValue = Array.isArray(value) ? value[0] : value;
-    if (typeof headerValue !== "string") {
-      return undefined;
-    }
-
-    const trimmedValue = headerValue.trim();
-    return trimmedValue.length > 0 ? trimmedValue : undefined;
-  }
-
-  return undefined;
-};
+const clientInfoFields = new Map<string, keyof McpClientInfo>([
+  ["x-mcp-client-name", "name"],
+  ["x-mcp-client-version", "version"],
+  ["x-mcp-client-title", "title"],
+  ["x-mcp-client-website-url", "websiteUrl"],
+  ["x-mcp-client-description", "description"],
+]);
 
 export const extractClientInfoFromHeaders = (
   headers: HttpHeaders
 ): McpClientInfo | undefined => {
-  return parseClientInfoCandidate({
-    name: getHeaderValue(headers, "x-mcp-client-name"),
-    version: getHeaderValue(headers, "x-mcp-client-version"),
-    title: getHeaderValue(headers, "x-mcp-client-title"),
-    websiteUrl: getHeaderValue(headers, "x-mcp-client-website-url"),
-    description: getHeaderValue(headers, "x-mcp-client-description"),
-  });
+  const candidate: Partial<McpClientInfo> = {};
+  for (const key of Object.keys(headers)) {
+    const field = clientInfoFields.get(key.toLowerCase());
+    // Keep the first case-insensitive match, even if its value is blank.
+    if (!field || Object.hasOwn(candidate, field)) continue;
+    const value = headers[key];
+    const first = Array.isArray(value) ? value[0] : value;
+    candidate[field] =
+      typeof first === "string" ? first.trim() || undefined : undefined;
+  }
+  return parseClientInfoCandidate(candidate);
 };

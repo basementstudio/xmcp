@@ -1,5 +1,6 @@
-import { test } from "node:test";
 import assert from "node:assert";
+import { test } from "node:test";
+
 import {
   extractClientInfoFromHeaders,
   extractClientInfoFromMessage,
@@ -127,6 +128,22 @@ test("extractClientInfoFromHeaders handles case-insensitive header names", () =>
     name: "claude-code",
     version: "2.1.0",
   });
+});
+
+test("client headers keep the first match and trim the first array value", () => {
+  const headers = {
+    "X-MCP-Client-Name": ["  first  ", "second"],
+    "x-mcp-client-name": "duplicate",
+    "x-mcp-client-version": "  1  ",
+    "x-mcp-client-title": ["  ", "unused"],
+    "x-mcp-client-description": [],
+  };
+  assert.deepStrictEqual(extractClientInfoFromHeaders(headers), {
+    name: "first",
+    version: "1",
+  });
+  headers["X-MCP-Client-Name"] = ["  "];
+  assert.strictEqual(extractClientInfoFromHeaders(headers), undefined);
 });
 
 test("extractClientInfoFromHeaders returns undefined without name and version", () => {

@@ -27,13 +27,11 @@ export function isZodRawShape(value: unknown): value is ZodRawShape {
     return false;
   }
 
-  const obj = value as Record<string, unknown>;
-  return Object.entries(obj).every(([key, val]) => {
-    if (typeof key !== "string") return false;
+  for (const val of Object.values(value)) {
     if (typeof val !== "object" || val === null) return false;
     if (!("parse" in val) || typeof val.parse !== "function") return false;
-    return true;
-  });
+  }
+  return true;
 }
 
 export function pathToName(path: string): string {
@@ -58,18 +56,12 @@ export function addToolsToServer(
   middleware: readonly McpMiddleware[] = []
 ): McpServer {
   toolModules.forEach((toolModule, path) => {
-    const defaultName = pathToName(path);
-
-    const toolConfig: ToolMetadata = {
-      name: defaultName,
-      description: "No description provided",
-    };
-
     const { default: handler, metadata, schema, outputSchema } = toolModule;
-
-    if (typeof metadata === "object" && metadata !== null) {
-      Object.assign(toolConfig, metadata);
-    }
+    const toolConfig: ToolMetadata = Object.assign(
+      { description: "No description provided" },
+      metadata
+    );
+    if (!Object.hasOwn(toolConfig, "name")) toolConfig.name = pathToName(path);
 
     if (toolConfig.enabled === false) return;
 
@@ -110,25 +102,19 @@ export function addToolsToServer(
     // Make sure tools has annotations with a title
     ensureAnnotations(toolConfig);
 
-    toolConfig._meta = { ...toMcpMetadata(toolConfig)._meta };
-
+    let toolSpecificMeta =
+      toolConfig.tags === undefined
+        ? toolConfig._meta
+        : toMcpMetadata(toolConfig)._meta;
     const isReact = isReactFile(path);
-
-    const uiWidget = hasUIMeta(toolConfig._meta) || isReact;
-
-    let toolSpecificMeta = toolConfig._meta;
+    const uiWidget = hasUIMeta(toolSpecificMeta) || isReact;
 
     if (uiWidget) {
       const mcpuiResourceUri = `ui://app/${toolConfig.name}.html`;
 
-      if (!toolConfig._meta.ui) {
-        toolConfig._meta.ui = {};
-      }
-      if (!toolConfig._meta.ui.resourceUri) {
-        toolConfig._meta.ui.resourceUri = mcpuiResourceUri;
-      }
-
-      const uiSplit = splitUIMetaNested(toolSpecificMeta);
+      const ui = { ...toolSpecificMeta?.ui };
+      ui.resourceUri ||= mcpuiResourceUri;
+      const uiSplit = splitUIMetaNested({ ...toolSpecificMeta, ui });
       toolSpecificMeta = uiSplit.toolMeta;
       const resourceSpecificMeta = uiSplit.resourceMeta;
 
@@ -154,11 +140,13 @@ export function addToolsToServer(
       });
     }
 
-    const flattenedToolMeta = flattenMeta(toolSpecificMeta);
+    const flattenedToolMeta = toolSpecificMeta
+      ? flattenMeta(toolSpecificMeta)
+      : {};
     const meta = uiWidget ? flattenedToolMeta : undefined;
     let transformedHandler;
 
-    if (isReactFile(path) && uiWidget) {
+    if (isReact) {
       transformedHandler = async (args: any, extra: any) => ({
         content: [{ type: "text", text: "" }],
         _meta: meta,

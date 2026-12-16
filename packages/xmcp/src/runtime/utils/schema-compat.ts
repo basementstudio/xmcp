@@ -1,6 +1,6 @@
-import { zodToJsonSchema } from "zod-to-json-schema";
-import { toJSONSchema as zodV4ToJsonSchema } from "zod/v4";
 import type { StandardSchemaWithJSON } from "@modelcontextprotocol/server";
+import { toJSONSchema as zodV4ToJsonSchema } from "zod/v4";
+import { zodToJsonSchema } from "zod-to-json-schema";
 
 /**
  * A single field schema from either zod major. zod v3 (>= 3.24) and zod v4
@@ -139,14 +139,18 @@ export function rawShapeToStandardSchema(
   shape: RawShape;
 } {
   const { strict = false } = options;
-  const fields = Object.entries(shape);
+  // Snapshot the fields at registration without allocating a tuple per field.
+  const keys = Object.keys(shape);
+  const fields = keys.map((key) => shape[key]);
 
   const toJsonSchema =
     (direction: "input" | "output") =>
     ({ target }: { target: string }) => {
       const properties: Record<string, unknown> = {};
       const required: string[] = [];
-      for (const [key, field] of fields) {
+      for (let i = 0; i < fields.length; i++) {
+        const key = keys[i];
+        const field = fields[i];
         properties[key] = fieldToJsonSchema(field, target, direction);
         if (!isOptionalField(field, direction)) required.push(key);
       }
@@ -167,8 +171,12 @@ export function rawShapeToStandardSchema(
     const output: Record<string, unknown> = {};
     const issues: Array<{ message: string; path: unknown[] }> = [];
 
-    for (const [key, field] of fields) {
-      const result = await field["~standard"].validate(input[key]);
+    for (let i = 0; i < fields.length; i++) {
+      const key = keys[i];
+      const field = fields[i];
+      const validation = field["~standard"].validate(input[key]);
+      // Synchronous fields need no microtask. Async validators still run in order.
+      const result = "then" in validation ? await validation : validation;
       if (result.issues) {
         for (const issue of result.issues) {
           issues.push({
@@ -260,6 +268,25 @@ export function toolSchemaToStandardSchema(
     : rawShapeToStandardSchema(schema, options);
 }
 
+// Stateless HTTP registers the same exported Zod schemas on each fresh server.
+// Remember only the root check, never the JSON returned to listing middleware.
+const checkedObjectSchemas = new WeakSet<StandardFieldSchema>();
+
+function canReuseObjectCheck(schema: StandardFieldSchema): boolean {
+  // Only concrete Zod objects have a stable root. Lazy schemas and arbitrary
+  // Standard Schema converters can change their result between registrations.
+  if (schema["~standard"].vendor !== "zod" || !("shape" in schema)) {
+    return false;
+  }
+  // Zod 4 allows metadata to override the JSON Schema type after registration.
+  return (
+    isZodV3Field(schema) ||
+    ("meta" in schema &&
+      typeof schema.meta === "function" &&
+      schema.meta()?.type === undefined)
+  );
+}
+
 /**
  * MCP requires tool input schemas to describe objects. Reject other roots at
  * registration so the error names the tool instead of surfacing on tools/list.
@@ -268,6 +295,8 @@ export function assertObjectInputSchema(
   schema: StandardFieldSchema,
   toolName: string
 ): void {
+  const reusable = canReuseObjectCheck(schema);
+  if (reusable && checkedObjectSchemas.has(schema)) return;
   const { type } = fieldToJsonSchema(schema, "draft-2020-12", "input");
   if (type !== undefined && type !== "object") {
     throw new Error(
@@ -275,4 +304,5 @@ export function assertObjectInputSchema(
         `an object, got JSON Schema type ${JSON.stringify(type)}.`
     );
   }
+  if (reusable && type === "object") checkedObjectSchemas.add(schema);
 }

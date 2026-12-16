@@ -94,16 +94,18 @@ function snapshotMetadata<T>(
   ) {
     return value;
   }
-  if (seen.has(value)) return seen.get(value) as T;
+  const existing = seen.get(value);
+  if (existing) return existing as T;
   const copy = Array.isArray(value) ? [] : Object.create(prototype);
   seen.set(value, copy);
-  for (const [key, item] of Object.entries(value)) {
-    Object.defineProperty(copy, key, {
-      value: snapshotMetadata(item, seen),
-      enumerable: true,
-      configurable: true,
-      writable: true,
-    });
+  for (const key of Object.keys(value)) {
+    const item = snapshotMetadata(value[key as keyof T], seen);
+    // Define inherited keys explicitly so setters such as __proto__ never run.
+    if (key in copy) {
+      Object.defineProperty(copy, key, { value: item, enumerable: true });
+    } else {
+      copy[key] = item;
+    }
   }
   return Object.freeze(copy) as T;
 }
@@ -114,6 +116,18 @@ export function wrapToolWithMiddleware(
   metadata: McpToolMetadata,
   middleware: readonly McpMiddleware[]
 ): McpToolHandler {
+  // Without middleware there is no consumer for a frozen tool snapshot.
+  // Authorization may still have opened a scope before SDK validation.
+  if (middleware.length === 0) {
+    return (args, ctx) =>
+      withRequestContext(
+        ctx,
+        resolveToolClientInfo(ctx),
+        async () => handler(args, ctx),
+        true
+      );
+  }
+
   const run = createMiddlewareRunner(middleware, true);
   const tool = Object.freeze({ metadata: snapshotMetadata(metadata) });
   return (args, ctx) =>
