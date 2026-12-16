@@ -93,6 +93,7 @@ export function posthogAnalytics({
   };
 
   const middleware: Middleware = (request, response, next) => {
+    if (typeof next !== "function") return;
     if (request.method === "POST" && !request.headers[MCP_SESSION_HEADER]) {
       const token = sessionTokenForInitialize(request.body);
       if (token) {
@@ -105,7 +106,7 @@ export function posthogAnalytics({
     const keepAlive = waitUntil ?? vercelWaitUntil();
     response.on("close", () => {
       if (instrumented.length === 0) return;
-      const flushed = Promise.all(
+      const flushed = Promise.allSettled(
         instrumented.map((analytics) => analytics.flush())
       );
       keepAlive?.(flushed);

@@ -48,6 +48,6 @@ By default PostHog records tool arguments, results, and error messages, and adds
 
 ## Transports
 
-The middleware runs in xmcp's HTTP server, including Vercel builds. STDIO and the framework adapters run `setup` but not the HTTP middleware, so events leave on `posthog-node`'s own flush interval and stateless adapters keep no client name on later requests.
+The middleware runs in xmcp's HTTP server, including Vercel builds. STDIO, Cloudflare Workers, and the framework adapters run `setup` but not the HTTP middleware, which does nothing there, so events leave on `posthog-node`'s own flush interval and stateless adapters keep no client name on later requests.
 
 See the [runnable PostHog example](https://github.com/basementstudio/xmcp/tree/main/examples/posthog-http).

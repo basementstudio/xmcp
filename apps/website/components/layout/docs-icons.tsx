@@ -109,6 +109,7 @@ export const sidebarIcons: Partial<
   "/docs/integrations/linear": IntegrationIcons.linear,
   "/docs/integrations/paper": IntegrationIcons.paper,
   "/docs/integrations/polar": Icons.polar,
+  "/docs/integrations/posthog": IntegrationIcons.posthog,
   "/docs/integrations/profound": IntegrationIcons.profound,
   "/docs/integrations/resend": IntegrationIcons.resend,
   "/docs/integrations/scalekit": Icons.scalekit,
