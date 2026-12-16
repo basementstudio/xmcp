@@ -1,0 +1,21 @@
+{
+  "name": "posthog-http",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "xmcp build",
+    "start": "node --env-file=.env dist/http.js"
+  },
+  "dependencies": {
+    "@posthog/mcp": "^1.16.0",
+    "@xmcp-dev/posthog": "workspace:*",
+    "posthog-node": "^6.10.1",
+    "xmcp": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "@xmcp-dev/compiler": "workspace:*",
+    "typescript": "^5.9.3"
+  }
+}

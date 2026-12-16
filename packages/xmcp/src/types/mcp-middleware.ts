@@ -1,6 +1,7 @@
 import type {
   HandlerResultTypeMap,
   Icon,
+  McpServer,
   RequestTypeMap,
 } from "@modelcontextprotocol/server";
 
@@ -139,3 +140,5 @@ export type McpAuthorize = (
   component: McpAuthorizeComponent,
   operation: McpAuthorizeOperation
 ) => boolean | Promise<boolean>;
+
+export type McpServerSetup = (server: McpServer) => void | Promise<void>;

@@ -16,6 +16,7 @@ export type {
   McpMiddlewareMethod,
   McpMiddlewareNext,
   McpMiddlewareResult,
+  McpServerSetup,
   McpToolMetadata,
 } from "./types/mcp-middleware";
 dotenv.config();

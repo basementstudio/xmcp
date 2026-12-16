@@ -1290,6 +1290,34 @@ importers:
         specifier: workspace:*
         version: link:../../packages/compiler
 
+  examples/posthog-http:
+    dependencies:
+      '@posthog/mcp':
+        specifier: ^1.16.0
+        version: 1.16.0(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(zod@4.6.7))(@modelcontextprotocol/server@2.4.0)(posthog-node@6.10.1(@opentelemetry/api@1.10.0)(rxjs@7.8.2))
+      '@xmcp-dev/posthog':
+        specifier: workspace:*
+        version: link:../../packages/plugins/posthog
+      posthog-node:
+        specifier: ^6.10.1
+        version: 6.10.1(@opentelemetry/api@1.10.0)(rxjs@7.8.2)
+      xmcp:
+        specifier: workspace:*
+        version: link:../../packages/xmcp
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: ^22.20.5
+        version: 22.20.5
+      '@xmcp-dev/compiler':
+        specifier: workspace:*
+        version: link:../../packages/compiler
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
   examples/profound-http:
     dependencies:
       xmcp:
@@ -2821,6 +2849,27 @@ importers:
       express:
         specifier: ^5.3.0
         version: 5.3.0
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      xmcp:
+        specifier: workspace:*
+        version: link:../../xmcp
+
+  packages/plugins/posthog:
+    devDependencies:
+      '@posthog/mcp':
+        specifier: ^1.16.0
+        version: 1.16.0(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(zod@4.6.7))(@modelcontextprotocol/server@2.4.0)(posthog-node@6.10.1(@opentelemetry/api@1.10.0)(rxjs@7.8.2))
+      '@types/express':
+        specifier: ^5.0.6
+        version: 5.0.6
+      '@types/node':
+        specifier: ^22.20.5
+        version: 22.20.5
+      posthog-node:
+        specifier: ^6.10.1
+        version: 6.10.1(@opentelemetry/api@1.10.0)(rxjs@7.8.2)
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -6126,11 +6175,24 @@ packages:
   '@poppinss/exception@1.2.3':
     resolution: {integrity: sha512-dCED+QRChTVatE9ibtoaxc+WkdzOSjYTKi/+uacHWIsfodVfpsueo3+DKpgU5Px8qXjgmXkSvhXvSCz3fnP9lw==}
 
-  '@posthog/core@1.68.0':
-    resolution: {integrity: sha512-5kjPcLquzj47qBGn52+7RRXrJJvrTHaRKgxV9izYPFzoVFEftFqSXYZF/ug+yialxDU73dR9apyi+mSaAeaXPw==}
+  '@posthog/core@1.73.6':
+    resolution: {integrity: sha512-GFyJdVwoit9nQ++AAejDMfYBn8bBP3ad1rOtsIGZCFwJaAZeJ1ZF19LOALkTd1W9etytlu5UT9NvT/5gvWW9vw==}
 
-  '@posthog/types@1.425.1':
-    resolution: {integrity: sha512-mh7jyQ5lN+XCeOnMdYkBEFtO/G0TxeLOKTWNH6E6OZjxS4nVM0Tb2xQt+FG5DCFM9qzL2HmuX6A793TwlJVDvw==}
+  '@posthog/mcp@1.16.0':
+    resolution: {integrity: sha512-XFHC4/p3fp+pfhMSjX2U1b0DlCDV3EOyar8Uo7pe4m+1opECQiNiy5FCsIxeHBfQcRbJakYRmBMG2kK0UZ34EA==}
+    engines: {node: '>=22.22.0'}
+    peerDependencies:
+      '@modelcontextprotocol/sdk': 1.32.0
+      '@modelcontextprotocol/server': '>=2.0.0'
+      posthog-node: ^5.0.0 || ^6.0.0
+    peerDependenciesMeta:
+      '@modelcontextprotocol/sdk':
+        optional: true
+      '@modelcontextprotocol/server':
+        optional: true
+
+  '@posthog/types@1.429.3':
+    resolution: {integrity: sha512-3Zsv3DD4qnoESOfVaPBOmfvtHuQ0cfVsQaQ7kS5FkjW+mzVm3wViKwwM34LXtSXABfOX1676x33RKyKCK3UC5Q==}
 
   '@protobufjs/aspromise@1.1.2':
     resolution: {integrity: sha512-j+gKExEuLmKwvz3OgROXtrJ2UG2x8Ch2YZUxahh+s1F2HZ+wAceUNLkvy6zKCPVRkU++ZWQrdxsUeQXmcg4uoQ==}
@@ -13707,6 +13769,21 @@ packages:
       rxjs:
         optional: true
 
+  posthog-node@6.10.1:
+    resolution: {integrity: sha512-DsTwp6jXSglsTGgHRYenTrVR59NsOSuvuaN8pwO9dqHEQCHNDdv0LS8433eVmNK/+D1pg08asFejy3VjKIo4UQ==}
+    engines: {node: '>=22.22.0'}
+    peerDependencies:
+      '@opentelemetry/api': ^1.2.0
+      '@react-email/render': ^2.1.0
+      rxjs: ^7.0.0
+    peerDependenciesMeta:
+      '@opentelemetry/api':
+        optional: true
+      '@react-email/render':
+        optional: true
+      rxjs:
+        optional: true
+
   potpack@1.0.2:
     resolution: {integrity: sha512-choctRBIV9EMT9WGAZHn3V7t0Z2pMQyl0EZE6pFc/6ml3ssw7Dlf/oAOvFwjm1HVsqfQN8GfeFyJ+d8tRzqueQ==}
 
@@ -19895,11 +19972,19 @@ snapshots:
 
   '@poppinss/exception@1.2.3': {}
 
-  '@posthog/core@1.68.0':
+  '@posthog/core@1.73.6':
     dependencies:
-      '@posthog/types': 1.425.1
+      '@posthog/types': 1.429.3
 
-  '@posthog/types@1.425.1': {}
+  '@posthog/mcp@1.16.0(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(zod@4.6.7))(@modelcontextprotocol/server@2.4.0)(posthog-node@6.10.1(@opentelemetry/api@1.10.0)(rxjs@7.8.2))':
+    dependencies:
+      '@posthog/core': 1.73.6
+      posthog-node: 6.10.1(@opentelemetry/api@1.10.0)(rxjs@7.8.2)
+    optionalDependencies:
+      '@modelcontextprotocol/sdk': 1.32.0(@cfworker/json-schema@4.1.1)(zod@4.6.7)
+      '@modelcontextprotocol/server': 2.4.0
+
+  '@posthog/types@1.429.3': {}
 
   '@protobufjs/aspromise@1.1.2': {}
 
@@ -29172,7 +29257,14 @@ snapshots:
 
   posthog-node@5.74.0(@opentelemetry/api@1.10.0)(rxjs@7.8.2):
     dependencies:
-      '@posthog/core': 1.68.0
+      '@posthog/core': 1.73.6
+    optionalDependencies:
+      '@opentelemetry/api': 1.10.0
+      rxjs: 7.8.2
+
+  posthog-node@6.10.1(@opentelemetry/api@1.10.0)(rxjs@7.8.2):
+    dependencies:
+      '@posthog/core': 1.73.6
     optionalDependencies:
       '@opentelemetry/api': 1.10.0
       rxjs: 7.8.2
