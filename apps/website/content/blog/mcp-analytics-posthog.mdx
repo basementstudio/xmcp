@@ -1,0 +1,156 @@
+---
+title: "MCP analytics: see how agents use your server with PostHog"
+description: "Add PostHog MCP analytics to an xmcp server: track initialize, tool listings, and tool calls with the agent's intent, on stateless HTTP."
+summary: "What MCP analytics measures, why it differs from web analytics, and how to send initialize, tool listing, and tool call events to PostHog from an xmcp server."
+category: "guides"
+topic: "production"
+date: "2026-12-17"
+textureImage: "/textures/text6.png"
+ogTitle: "MCP analytics with PostHog"
+ogDescription: "Track which tools agents pick, why they call them, and where they fail, from an xmcp server."
+---
+
+Logs and traces tell you what your MCP server did. Analytics tells you how agents use it: which clients connect, which tools they pick after reading your list, what they were trying to do, and where they give up. With [`@xmcp-dev/posthog`](/docs/integrations/posthog), an xmcp server sends that to [PostHog MCP analytics](https://posthog.com/docs/mcp-analytics) with two exports in `src/middleware.ts`.
+
+This guide follows the repository's [PostHog example](https://github.com/basementstudio/xmcp/tree/main/examples/posthog-http).
+
+## What is MCP analytics?
+
+MCP analytics is product analytics for a server whose users are agents. A session follows the protocol instead of page views:
+
+1. **`initialize`**: a client connects and says who it is, such as `claude-code` or `cursor`, and which protocol revision it speaks.
+2. **`tools/list`**: the agent reads your tool names, descriptions, and schemas.
+3. **`tools/call`**: the agent picks a tool, sends arguments, and gets a result or an error.
+
+The questions are the same ones you ask of any product. Which tools are used, and which are listed but never called? Which clients and models fail most? How long do calls take? Did the last deploy change any of that?
+
+## Why is it harder than web analytics?
+
+Agents don't carry cookies, and MCP gives a server little to group requests by:
+
+- **Stateless HTTP has no session.** xmcp's HTTP transport builds a fresh server for every request, so the server that handles a `tools/call` never saw the `initialize` that named the client.
+- **The 2026-07-28 revision removes `initialize`.** Clients on the newest revision send no handshake and no session header at all.
+- **You can't see the agent's reasoning.** A call shows the tool and its arguments, not the user request that led to it.
+- **Arguments can be sensitive.** Tool inputs often contain customer data, so capture has to be easy to turn off.
+
+PostHog's SDK handles the first three, and the xmcp plugin connects it to xmcp's transport.
+
+## What does PostHog capture?
+
+`@posthog/mcp` instruments the MCP server and sends `$mcp_*` events:
+
+| Event             | Sent for                                                               |
+| ----------------- | ---------------------------------------------------------------------- |
+| `$mcp_initialize` | Each handshake, with the client's name, version, and protocol revision |
+| `$mcp_tools_list` | Each tool listing, with the names it returned                          |
+| `$mcp_tool_call`  | Each call: tool, duration, error status, arguments, and intent         |
+| `$exception`      | Alongside a failed tool call                                           |
+
+Resource reads are captured too, and `$mcp_input_required` records each time a tool asks the user for more input before it runs.
+
+Two properties are worth calling out:
+
+- **Intent.** PostHog adds a `context` argument to every listed tool and asks the agent to say, in a few words, why it is calling. The answer becomes `$mcp_intent`. The argument's description tells the agent not to include names, emails, or other personal details, and PostHog also redacts emails, phone numbers, card numbers, and IP addresses from it before sending.
+- **Model.** An optional `llm_model` argument lets the agent report the model it runs as. Some clients send it in request metadata instead, and that wins.
+
+PostHog can also add a `send_feedback` tool so agents report what they couldn't do. It's off by default.
+
+## How do I add it to an xmcp server?
+
+Install the plugin with PostHog's SDK and Node client:
+
+```bash
+pnpm add @xmcp-dev/posthog @posthog/mcp posthog-node
+```
+
+Then export `setup` and the HTTP middleware from `src/middleware.ts`:
+
+```ts title="src/middleware.ts"
+import { PostHog } from "posthog-node";
+import { posthogAnalytics } from "@xmcp-dev/posthog";
+
+const posthog = new PostHog(process.env.POSTHOG_API_KEY!, {
+  host: process.env.POSTHOG_HOST,
+});
+
+const analytics = posthogAnalytics({ client: posthog });
+
+export default analytics.middleware;
+export const setup = analytics.setup;
+```
+
+`setup` is a hook in xmcp 1.16. xmcp calls it with each `McpServer` it creates, after your tools, prompts, and resources are registered and before the server handles a request. Your tools don't change, and there is nothing to wrap per tool.
+
+If your middleware file already has a default export, add `analytics.middleware` to the array.
+
+## How does it keep sessions on stateless HTTP?
+
+The plugin keeps a session together without storing anything on the server:
+
+- **2025-11-25 clients.** On `initialize`, the middleware returns PostHog's `Mcp-Session-Id` token. It encodes the session and the client's name and version, and the client sends it back on every request. Each per-request server reads it, so later events keep the client name. Set `sessionHeader: false` to leave responses unchanged, at the cost of losing client name and version after `initialize`.
+- **2026-07-28 clients.** There is no handshake to attach a token to, so PostHog groups calls with a `conversation_id` argument the agent echoes back.
+
+The middleware also flushes events after each response. On Vercel it uses the platform's `waitUntil`, so the function stays alive until events are sent, and `VERCEL_GIT_COMMIT_SHA` is recorded as the server build so you can compare deploys.
+
+## What about privacy?
+
+By default PostHog records tool arguments, results, and error messages. Turn each one off when your tools handle data that shouldn't leave your system:
+
+```ts title="src/middleware.ts"
+const analytics = posthogAnalytics({
+  client: posthog,
+  captureParameters: false,
+  captureResponses: false,
+  captureErrorMessages: false,
+});
+```
+
+`context: false`, `captureModel: false`, and `enableConversationId: false` stop PostHog from adding its arguments to your tool schemas. To attribute events to a user, pass `identify`; it receives the request and the SDK context, where `http.authInfo` holds the verified token.
+
+## How does this fit with logs and traces?
+
+They answer different questions, and you can run them together:
+
+- **[Execution logs](/docs/configuration/observability)** write one JSON line to stderr when each tool call starts and ends, with trace context and without arguments. Use them for debugging a request.
+- **[Vercel MCP observability](/docs/deployment/vercel#mcp-observability)** reads the OpenTelemetry spans xmcp writes per MCP message: failures by reason, latency, top tools and top clients.
+- **[Sentry](/docs/integrations/sentry)** reports errors with their stack traces.
+- **PostHog** adds the product view: sessions, intent, models, and funnels from listing to call.
+
+## Run the example
+
+From the repository root:
+
+```bash
+pnpm install
+pnpm exec turbo run build --filter=xmcp --filter=@xmcp-dev/compiler --filter=@xmcp-dev/posthog
+cp examples/posthog-http/.env.example examples/posthog-http/.env
+# Set POSTHOG_API_KEY and POSTHOG_HOST in .env
+pnpm --filter posthog-http build
+pnpm --filter posthog-http start
+```
+
+Connect a client to `http://localhost:3001/mcp`, list tools, and call `greet`. `$mcp_initialize`, `$mcp_tools_list`, and `$mcp_tool_call` appear in your PostHog project within a few minutes.
+
+## Common questions
+
+### Does it work over STDIO?
+
+Yes. `setup` runs on the STDIO server, and events are sent on `posthog-node`'s flush interval. Call `posthog.shutdown()` before the process exits so the last events go out.
+
+### Does it work on Cloudflare Workers or the framework adapters?
+
+`setup` runs there, but the HTTP middleware doesn't, so there is no session token and no flush after each response. The plugin has been tested on xmcp's HTTP server, Vercel builds, and STDIO.
+
+### Will agents see the extra arguments?
+
+Yes. `context`, `llm_model`, and `conversation_id` appear in `tools/list`, and `context` is required. With a Zod schema, xmcp's validation drops keys the tool doesn't declare, so your handler never receives them. A strict schema rejects unknown keys; turn the arguments off with the options above in that case.
+
+### Do I need to change my tools?
+
+No. Instrumentation happens once per server in `setup`, not per tool.
+
+## Next steps
+
+- [PostHog integration docs](/docs/integrations/posthog) for every option.
+- [PostHog MCP analytics](https://posthog.com/docs/mcp-analytics) for dashboards and insights.
+- [Set up each server](/docs/core-concepts/middlewares#set-up-each-server) to use the `setup` hook with other instrumentation libraries.
