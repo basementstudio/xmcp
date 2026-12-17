@@ -2,32 +2,44 @@
 title: "Import an OpenAPI API"
 metadataTitle: "Import OpenAPI | xmcp Documentation"
 publishedAt: "2026-10-08"
+lastModified: "2026-12-17"
 summary: "Generate xmcp tools from an OpenAPI 3.0 or 3.1 JSON document."
-description: "Import selected operations with validated parameters, JSON bodies, and runtime credentials into ordinary xmcp tool files."
+description: "Generate a GET tool from a local OpenAPI document with @xmcp-dev/cli 0.2.0 and preview write operations in the unreleased 0.3.0 build."
 ---
 
-Generate tools from a local OpenAPI JSON file:
+Save the [pet API specification](https://github.com/basementstudio/xmcp/blob/main/examples/openapi-import/openapi.json)
+as `openapi.json` in the root of an xmcp project. Run the published CLI in a
+project without an existing `get-pet` tool:
 
 ```sh
-npx @xmcp-dev/cli import-openapi ./openapi.json
+npx @xmcp-dev/cli@0.2.0 import-openapi ./openapi.json
 ```
 
-The command writes one TypeScript file per GET operation into `src/tools`.
-Each file exports a Zod schema, tool metadata, and a handler using `fetch`.
-Build and run your project as usual; no importer runtime or wrapper is needed.
+This creates `src/tools/get-pet.ts` with a required `id`, an optional `verbose`
+flag, and a `fetch` handler. The sample also defines `update-pet` (PUT), which
+the importer skips. **Version 0.2.0 supports public GET operations only.**
+Write operations, JSON bodies, header parameters, `--auth-env`, and `--overwrite`
+require the [unreleased 0.3.0 build](#preview-write-operations-in-030-unreleased).
+
+Review the generated file and build your project as usual. Each tool exports a
+Zod schema, metadata, and a handler. No importer runtime or wrapper is needed.
+Both versions refuse to replace existing `.ts` or `.tsx` tools by default.
 
 ## Select operations and the API URL
 
+To preview one operation outside `src/tools` and override its API URL, use a
+fresh output directory:
+
 ```sh
-npx @xmcp-dev/cli import-openapi ./openapi.json --operations getPet,listPets --out src/tools/pets
+npx @xmcp-dev/cli@0.2.0 import-openapi ./openapi.json \
+  --operations get-pet --out generated-preview \
+  --base-url https://api.example.com/v1
 ```
 
 `--operations` accepts comma-separated, case-sensitive `operationId` values.
-Without this flag, all GET operations are selected; other methods are skipped.
-For an operation without an ID, use its method and path, for example
-`--operations 'GET /pets/{id}'`. Unknown selectors and explicitly selected
-unsupported methods fail. GET, POST, PUT, PATCH, and DELETE are supported; write
-operations must be explicitly selected.
+Without it, both versions select all GET operations. For an operation without
+an ID, use its method and path, for example `GET /pets/{id}` as a single quoted
+argument. Unknown selectors and explicitly selected unsupported methods fail.
 
 Tool names and filenames use the existing filename normalization: lowercase,
 with punctuation replaced by hyphens. For example, `get-pet` produces
@@ -36,42 +48,34 @@ with punctuation replaced by hyphens. For example, `get-pet` produces
 
 The API URL comes from the first server declared on the operation, path, or
 document, in that order. Override it when the spec uses a relative URL, server
-variables, or another deployment:
-
-```sh
-npx @xmcp-dev/cli import-openapi ./openapi.json --base-url https://api.example.com/v1
-```
+variables, or another deployment.
 
 The base path is retained: `/pets/{id}` becomes `/v1/pets/{id}` in this example.
 The URL must be absolute HTTP(S), without embedded credentials, query, or fragment.
 The importer reads the local document; it does not fetch specs, references, or API data.
 
-## Supported inputs
+## Supported GET inputs in 0.2.0
 
 - OpenAPI 3.0.x and 3.1.x JSON documents.
-- GET and DELETE without bodies; POST, PUT, and PATCH with optional or required JSON bodies.
+- GET without a request body or security requirements.
 - Required scalar path parameters using `simple` serialization.
 - Required or optional scalar query parameters and arrays of scalars using `form`
   serialization. Arrays support both repeated keys (`explode: true`, the default)
   and comma-separated values (`explode: false`).
-- Scalar headers and arrays of scalars using `simple` serialization.
-- JSON bodies containing nested objects, arrays, and scalars.
 - String, number, integer, and boolean schemas; scalar enums; numeric bounds and
   `multipleOf`; string length and pattern constraints; array length constraints.
 - Numeric formats `int32`, `int64`, `float`, and `double`. Integer inputs use
   JavaScript's safe integer range; `int32` adds its narrower bounds.
-- Local `#/...` references for parameter, schema, request-body, and security-scheme definitions, including JSON
+- Local `#/...` references for parameter and schema definitions, including JSON
   Pointer escaping. Recursive and external references are rejected.
 - Path-level parameters, with operation-level overrides by name and location.
 
-Path and query values are percent-encoded separately. Header values are sent as
-text without percent-encoding; header arrays use comma separators. Optional values are omitted
+Path and query values are percent-encoded separately. Optional values are omitted
 only when absent, so `0` and `false` are sent correctly. Query array separators stay
 distinct from encoded commas inside values. Path values `.` and `..` are rejected
 because URL normalization would change the target route.
 
-Input names become top-level tool arguments. A name shared by parameters in different locations is rejected. Header
-overrides use case-insensitive names. Schema descriptions are preserved; annotations
+Input names become top-level tool arguments. A name shared by parameters in different locations is rejected. Schema descriptions are preserved; annotations
 such as examples and defaults do not supply runtime values. Omitted query
 parameters let the API apply its own defaults.
 
@@ -79,7 +83,7 @@ This subset follows the [OpenAPI parameter serialization rules](https://spec.ope
 The importer rejects unsupported selected inputs rather than weakening their
 schemas. These include object/nested-array _parameters_, unions, nullable inputs,
 unsupported formats or schema keywords, cookie parameters, custom styles,
-`allowReserved`, and `allowEmptyValue`. Non-JSON bodies, callbacks, path-item
+`allowReserved`, and `allowEmptyValue`. Request bodies, headers, callbacks, path-item
 references, and custom schema dialects are also unsupported.
 
 Use `--operations` to import supported operations from a larger document.
@@ -88,11 +92,33 @@ response body as MCP text, including JSON text, and throw a tool error for
 non-success HTTP statuses. The MCP request's cancellation signal is forwarded
 to `fetch`.
 
-## JSON bodies and headers
+## Preview write operations in 0.3.0 (unreleased)
+
+The following commands use the repository build. Version 0.3.0 is not available
+on npm yet. From the root of the [xmcp repository](https://github.com/basementstudio/xmcp)
+with dependencies installed, build the CLI and generate the sample PUT tool
+in the example’s Git-ignored preview directory:
 
 ```sh
-npx @xmcp-dev/cli import-openapi ./openapi.json --operations updatePet
+pnpm exec turbo run build --filter=@xmcp-dev/cli
+node packages/cli/dist/index.js import-openapi examples/openapi-import/openapi.json \
+  --operations update-pet --auth-env PET_API_AUTH \
+  --out examples/openapi-import/generated-preview
 ```
+
+The generated `generated-preview/update-pet.ts` requires `id` and `body.name`.
+It also accepts `body.active` and the optional `X-Request-Label` header.
+Select `get-pet,update-pet` to generate both tools together.
+
+POST, PUT, PATCH, and DELETE require explicit selection. POST, PUT, and PATCH
+accept optional or required JSON bodies. Local references can also point to
+request bodies and security schemes.
+
+### JSON bodies and headers
+
+Scalar headers and arrays of scalars use `simple` serialization. Header values
+are sent without percent-encoding, with commas separating array items.
+Header overrides are case-insensitive.
 
 A JSON request body becomes the tool's `body` argument. A parameter already named
 `body` conflicts and is rejected. The importer selects `application/json` from the
@@ -113,12 +139,13 @@ is set by the generated handler. Transport-controlled `Host`, `Content-Length`,
 `Transfer-Encoding`, and `Connection` parameters are rejected. Invalid header
 values produce an error without including the value.
 
-## Runtime credentials
+### Runtime credentials
 
-```sh
-npx @xmcp-dev/cli import-openapi ./openapi.json --operations updatePet --auth-env PET_API_AUTH
-PET_API_AUTH='Bearer local-example-token' pnpm start
-```
+The example server loads tools from `src/tools` and skips `generated-preview`.
+To call the checked-in `update-pet` tool, follow the
+[example setup instructions](https://github.com/basementstudio/xmcp/tree/main/examples/openapi-import#openapi-import).
+Start the local API and the xmcp server in separate terminals with the same
+`PET_API_AUTH` value, then connect your MCP client to `http://localhost:3001/mcp`.
 
 `--auth-env` names an environment variable containing the **complete Authorization
 header value**, including `Bearer` or `Basic` when needed. The generated handler
@@ -144,17 +171,15 @@ the document, and an empty requirement alternative allows anonymous access.
 Other API-key locations, OAuth flows, and other security schemes are unsupported.
 The importer does not acquire or refresh credentials.
 
-## Review and build the generated files
+### Replace a preview file
 
-Every selected operation and destination is checked before files are created.
-Existing `.ts` or `.tsx` tools cause the command to fail unless `--overwrite` is
-supplied. Preview regenerated files in another directory, or explicitly replace
-regular `.ts` files:
+The importer checks every selected operation and destination before writing.
+To regenerate the PUT preview after reviewing any edits, use the local build:
 
 ```sh
-npx @xmcp-dev/cli import-openapi ./openapi.json --out generated-preview
-npx @xmcp-dev/cli import-openapi ./openapi.json --out generated-preview --overwrite
-pnpm build
+node packages/cli/dist/index.js import-openapi examples/openapi-import/openapi.json \
+  --operations update-pet --auth-env PET_API_AUTH \
+  --out examples/openapi-import/generated-preview --overwrite
 ```
 
 `--overwrite` replaces the entire generated file, including manual edits. It never
