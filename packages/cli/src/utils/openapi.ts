@@ -375,17 +375,11 @@ ${body ? `  if (args.body !== undefined) setHeader("Content-Type", "application/
 `;
 }
 
-export function buildOpenApiTools(
-  input: unknown,
-  options: OpenApiOptions = {}
-): OpenApiTool[] {
-  if (
-    options.authEnv !== undefined &&
-    !/^[A-Za-z_][A-Za-z0-9_]*$/.test(options.authEnv)
-  )
-    throw new Error(
-      "--auth-env must name an environment variable, not contain a credential."
-    );
+export function supportsOpenApiMethod(method: string): boolean {
+  return ["get", "post", "put", "patch", "delete"].includes(method);
+}
+
+export function inspectOpenApi(input: unknown) {
   const document = object(input, "OpenAPI document");
   if (
     typeof document.openapi !== "string" ||
@@ -428,6 +422,21 @@ export function buildOpenApiTools(
       candidates.push({ path, item, method, op, id, label });
     }
   }
+  return { document, candidates, ids };
+}
+
+export function buildOpenApiTools(
+  input: unknown,
+  options: OpenApiOptions = {}
+): OpenApiTool[] {
+  if (
+    options.authEnv !== undefined &&
+    !/^[A-Za-z_][A-Za-z0-9_]*$/.test(options.authEnv)
+  )
+    throw new Error(
+      "--auth-env must name an environment variable, not contain a credential."
+    );
+  const { document, candidates, ids } = inspectOpenApi(input);
   const selected = options.operations?.length
     ? new Set(options.operations)
     : undefined;
@@ -440,7 +449,7 @@ export function buildOpenApiTools(
       selected ? selected.has(candidate.id) : candidate.method === "get"
     )
     .map(({ path, item, method, op, id, label }) => {
-      if (!["get", "post", "put", "patch", "delete"].includes(method))
+      if (!supportsOpenApiMethod(method))
         throw new Error(
           `${label}: only GET, POST, PUT, PATCH and DELETE operations are supported.`
         );
