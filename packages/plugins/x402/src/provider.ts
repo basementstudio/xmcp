@@ -26,6 +26,7 @@ import { NETWORKS } from "./constants.js";
 import { isValidNanoAddress, type NanoPaymentStore } from "./nano.js";
 import { createNanoFileStore } from "./nano-store.js";
 import { toPaymentHeader } from "./payment-header.js";
+import { extractRequestId } from "./request-id.js";
 
 interface PendingSettlement {
   payload: PaymentPayload;
@@ -69,7 +70,7 @@ function x402Middleware(config: X402Config): RequestHandler {
     if (paidToolResult.error) {
       sendJsonRpcError(
         res,
-        extractRequestId(req),
+        extractRequestId(req.body, paidToolResult.toolName),
         -32600,
         paidToolResult.error
       );
@@ -87,7 +88,7 @@ function x402Middleware(config: X402Config): RequestHandler {
     if (!toolOptions) {
       sendJsonRpcError(
         res,
-        extractRequestId(req),
+        extractRequestId(req.body, toolName),
         -32600,
         `Tool ${toolName} not found`
       );
@@ -104,7 +105,7 @@ function x402Middleware(config: X402Config): RequestHandler {
     toolContextProvider(toolCtx, async () => {
       const paymentHeader = extractPaymentFromMeta(req);
       if (!paymentHeader) {
-        sendPaymentRequired(res, req);
+        sendPaymentRequired(res, req, toolName);
         return;
       }
 
@@ -114,6 +115,7 @@ function x402Middleware(config: X402Config): RequestHandler {
         sendPaymentRequired(
           res,
           req,
+          toolName,
           verification.error,
           verification.isV2Format
         );
@@ -147,6 +149,7 @@ function findPaidToolInRequest(req: Request): {
 
   if (paidTools.length > 1) {
     return {
+      toolName: paidTools[0],
       error: `Batch requests with multiple paid tools are not supported. Found: ${paidTools.join(", ")}. Please make separate requests.`,
     };
   }
@@ -175,13 +178,6 @@ function extractPaymentFromMeta(req: Request): string | undefined {
   return undefined;
 }
 
-function extractRequestId(req: Request): string | number | null {
-  if (Array.isArray(req.body)) {
-    return req.body[0]?.id ?? null;
-  }
-  return req.body?.id ?? null;
-}
-
 // --- Response Helpers ---
 
 function sendJsonRpcError(
@@ -200,6 +196,7 @@ function sendJsonRpcError(
 function sendPaymentRequired(
   res: Response,
   req: Request,
+  toolName: string,
   error?: string,
   isV2Format?: boolean
 ): void {
@@ -208,7 +205,7 @@ function sendPaymentRequired(
 
   res.status(200).json({
     jsonrpc: "2.0",
-    id: extractRequestId(req),
+    id: extractRequestId(req.body, toolName),
     result: {
       isError: true,
       structuredContent: paymentRequired,
