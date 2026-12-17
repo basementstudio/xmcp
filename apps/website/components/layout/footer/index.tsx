@@ -1,3 +1,4 @@
+import { GitHubLink } from "../github-link";
 import Link from "next/link";
 import { XmcpLogo } from "@/components/xmcp-logo";
 import { DiscordLogoIcon, GitHubLogoIcon } from "@/components/ui/site-icons";
@@ -93,37 +94,52 @@ export const Footer = () => {
                   {links.map((link) => {
                     const external = link.href.startsWith("https://");
                     const Icon = "icon" in link ? link.icon : undefined;
-                    return (
-                      <li key={link.href}>
-                        <Link
-                          href={link.href}
-                          prefetch={false}
-                          target={external ? "_blank" : undefined}
-                          rel={external ? "noopener noreferrer" : undefined}
-                          className={linkClassName}
-                        >
-                          {Icon && (
-                            <Icon
+                    const content = (
+                      <>
+                        {Icon && (
+                          <Icon
+                            aria-hidden="true"
+                            className="size-[15px] shrink-0"
+                          />
+                        )}
+                        <span className="site-footer-link-label">
+                          {link.label}
+                        </span>
+                        {external && (
+                          <>
+                            <ArrowUpRight
                               aria-hidden="true"
                               className="size-[15px] shrink-0"
                             />
-                          )}
-                          <span className="site-footer-link-label">
-                            {link.label}
-                          </span>
-                          {external && (
-                            <>
-                              <ArrowUpRight
-                                aria-hidden="true"
-                                className="size-[15px] shrink-0"
-                              />
-                              <span className="sr-only">
-                                {" "}
-                                (opens in a new tab)
-                              </span>
-                            </>
-                          )}
-                        </Link>
+                            <span className="sr-only">
+                              {" "}
+                              (opens in a new tab)
+                            </span>
+                          </>
+                        )}
+                      </>
+                    );
+                    return (
+                      <li key={link.href}>
+                        {link.label === "GitHub" ? (
+                          <GitHubLink
+                            placement="footer"
+                            href={link.href}
+                            className={linkClassName}
+                          >
+                            {content}
+                          </GitHubLink>
+                        ) : (
+                          <Link
+                            href={link.href}
+                            prefetch={false}
+                            target={external ? "_blank" : undefined}
+                            rel={external ? "noopener noreferrer" : undefined}
+                            className={linkClassName}
+                          >
+                            {content}
+                          </Link>
+                        )}
                       </li>
                     );
                   })}
