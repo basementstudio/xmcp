@@ -123,6 +123,7 @@ From the repository root:
 ```bash
 pnpm install
 pnpm exec turbo run build --filter=xmcp --filter=@xmcp-dev/compiler --filter=@xmcp-dev/posthog
+pnpm install --frozen-lockfile
 cp examples/posthog-http/.env.example examples/posthog-http/.env
 # Set POSTHOG_API_KEY and POSTHOG_HOST in .env
 pnpm --filter posthog-http build
