@@ -7,11 +7,11 @@ export function isOriginAllowed(
   if (origin == null) return true;
   if (!URL.canParse(origin)) return false;
   const url = new URL(origin);
-  if (url.origin !== origin || !["http:", "https:"].includes(url.protocol)) {
-    return false;
+  if (allowed === "*" || allowed === true) {
+    return url.origin === origin && ["http:", "https:"].includes(url.protocol);
   }
-  if (Array.isArray(allowed)) return allowed.includes(origin);
-  return allowed === origin || allowed === "*" || allowed === true;
+  if (!url.host || origin !== `${url.protocol}//${url.host}`) return false;
+  return Array.isArray(allowed) ? allowed.includes(origin) : allowed === origin;
 }
 
 export function isWebOriginAllowed(request: Request): boolean {

@@ -65,6 +65,8 @@ const { xmcpHandler } = adapter;
   — it does not register an OPTIONS route.
 </Callout>
 
+In `xmcp.config.ts`, set [`http.cors.origin`](/docs/configuration/transports#cors) to the same origins your host allows and rebuild. By default, xmcp returns HTTP 403 for requests with an `Origin` header.
+
 ## AWS Lambda
 
 Use `@fastify/aws-lambda` as the Lambda bridge:

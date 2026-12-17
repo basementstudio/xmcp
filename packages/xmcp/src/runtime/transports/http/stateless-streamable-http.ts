@@ -88,6 +88,8 @@ export class StatelessStreamableHTTPTransport {
         console.error("[HTTP-server] Error handling MCP request:", error),
     });
 
+    this.setupInitialRoutes();
+
     this.app.use(this.endpoint, (req, res, next) => {
       if (!isOriginAllowed(req.headers.origin, this.corsConfig.origin)) {
         res.sendStatus(403);
@@ -97,7 +99,6 @@ export class StatelessStreamableHTTPTransport {
     });
     this.app.use(express.json({ limit: this.options.bodySizeLimit || "10mb" }));
 
-    this.setupInitialRoutes();
     this.setupInitialMiddleware();
 
     this.setupProviders();

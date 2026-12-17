@@ -111,7 +111,7 @@ const config: XmcpConfig = {
 export default config;
 ```
 
-`http.cors.origin` controls which origins may reach the MCP handler across HTTP adapters. Use a string or an array for exact matches. The default `false` and an empty array reject every request carrying an origin. Malformed and opaque origins such as `null` are rejected.
+`http.cors.origin` controls which origins may reach the MCP handler across HTTP adapters. Use a string or an array for exact matches. The default `false` and an empty array reject every request carrying an origin. Browser extensions and webviews can use an exact entry such as `chrome-extension://your-extension-id` or `tauri://localhost`. Replace the placeholder with your extension ID. Malformed origins and the literal `null` are rejected.
 
 For a deliberately public endpoint, `"*"` allows any valid HTTP(S) origin and `true` reflects it. Avoid both with credentials. When your host handles preflight or sets response headers, configure it with the same allowlist. Clients can omit `Origin`, so [authenticate](/docs/guides/authentication) each request to protected servers.
 

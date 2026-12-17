@@ -110,13 +110,13 @@ A relative path like `./dist/stdio.js` will silently fail to launch.
 
 ## 5. CORS for HTTP servers
 
-For browser-based clients, check CORS if the browser blocks an otherwise successful HTTP request. Native clients and command-line bridges are not subject to browser CORS enforcement. xmcp lets you configure CORS on the HTTP transport, including the MCP-specific headers clients send:
+If a browser client gets HTTP 403, check its `Origin` header. Even on localhost, xmcp rejects requests with that header by default. Add the client’s exact origin to [`http.cors.origin`](/docs/configuration/transports#cors) and rebuild. For example, an inspector running on port 6274 can use this configuration.
 
 ```typescript title="xmcp.config.ts"
 const config: XmcpConfig = {
   http: {
     cors: {
-      origin: "*",
+      origin: ["http://localhost:6274"],
       methods: ["GET", "POST"],
       allowedHeaders: [
         "Content-Type",
@@ -129,7 +129,7 @@ const config: XmcpConfig = {
 };
 ```
 
-For local development against `localhost`, CORS is usually not the issue — but it's worth checking once you move to a deployed URL.
+Native clients and command-line bridges typically omit `Origin`. If they receive a 403, check the server’s authorization policy and any proxy rules.
 
 ## 6. Restart the client after editing config
 

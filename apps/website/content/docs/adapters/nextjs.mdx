@@ -70,6 +70,8 @@ export { xmcpHandler as GET, xmcpHandler as POST };
   supports those features.
 </Callout>
 
+Handle browser preflight requests in Next.js. In `xmcp.config.ts`, set [`http.cors.origin`](/docs/configuration/transports#cors) to the same origins your host allows and rebuild. By default, xmcp returns HTTP 403 for requests with an `Origin` header.
+
 ## Authentication
 
 You can use the `withAuth` function to add authentication to your MCP server.
