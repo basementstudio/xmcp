@@ -5,7 +5,7 @@ summary: "A focused comparison of xmcp and Vercel's mcp-handler: how each organi
 category: "guides"
 topic: "comparisons"
 date: "2026-06-30"
-lastModified: "2026-11-22"
+lastModified: "2026-12-17"
 unlisted: true
 authors:
   - 0xkoller
@@ -13,7 +13,7 @@ ogTitle: "xmcp vs Vercel mcp-handler"
 ogDescription: "A standalone framework versus MCP added to an existing Next.js or Nuxt app."
 ---
 
-xmcp and [mcp-handler](https://github.com/vercel-labs/mcp-handler) can both expose MCP tools from an existing web application, and both serve the stateless 2026-07-28 protocol. The real difference is how you organize and build those tools: registration code inside one request handler, or one file per capability with a compiler. This guide compares them on the same Next.js app. Package interfaces were reviewed on November 22, 2026.
+xmcp and [mcp-handler](https://github.com/vercel-labs/mcp-handler) can both expose MCP tools from an existing web application, and both serve the stateless 2026-07-28 protocol. The real difference is how you organize and build those tools: registration code inside one request handler, or one file per capability with a compiler. This guide compares them on the same Next.js app. The examples target [xmcp 1.17.0](https://www.npmjs.com/package/xmcp/v/1.17.0) and [mcp-handler 2.6.0](https://www.npmjs.com/package/mcp-handler/v/2.6.0), checked December 17, 2026.
 
 ## At a glance
 
@@ -33,7 +33,7 @@ Both are built on version 2 of the official TypeScript SDK. mcp-handler 2.x drop
 
 ### With mcp-handler
 
-All registration lives in the route file:
+From the Next.js project root, run `pnpm add mcp-handler@2.6.0 @modelcontextprotocol/server@2.6.0 zod@4.6.7`. Register the tool in the route file.
 
 ```typescript title="app/api/mcp/route.ts"
 import { createMcpHandler } from "mcp-handler";
@@ -55,7 +55,7 @@ const handler = createMcpHandler((server) => {
 export { handler as GET, handler as POST };
 ```
 
-There is nothing else to set up. Adding a second tool means another `registerTool` call in the same callback, or a helper you import and call from it.
+Start the app with `pnpm dev` and point your client at `http://localhost:3000/api/mcp` if Next.js uses its default port. Adding a second tool means another `registerTool` call in the same callback, or a helper you import and call from it.
 
 ### With xmcp
 
@@ -73,7 +73,7 @@ Each tool is its own file:
 import { z } from "zod";
 import type { InferSchema } from "xmcp";
 
-export const schema = { name: z.string().describe("Name to greet") };
+export const schema = { name: z.string() };
 export const metadata = { name: "greet", description: "Greet someone by name" };
 
 export default function greet({ name }: InferSchema<typeof schema>) {
@@ -83,31 +83,17 @@ export default function greet({ name }: InferSchema<typeof schema>) {
 
 The compiler discovers the file and registers it. The trade-off is a build step: `xmcp build` generates the `.xmcp` folder the `@xmcp/adapter` import points to, so it runs before `next build`. The [Next.js adapter guide](/docs/adapters/nextjs) covers the setup, including the `tsconfig.json` path mapping.
 
+## Switching an existing route
+
+The examples expose different URLs. To keep existing clients on `/api/mcp`, select `app/api/mcp` as the xmcp route directory in a clean branch after saving your registration code. Keep just one handler at that path. Run `pnpm build` and `pnpm start`, then check that `tools/list` includes `greet` and calling it with `{"name":"Ada"}` returns `Hello, Ada!`.
+
 ## Authentication
 
-Both wrap the handler and verify a bearer token on every request.
+The examples above are open. To require authentication, wrap the handler and provide a verifier that checks the bearer token on every request.
 
-mcp-handler's `withMcpAuth` verifies the token and answers failures with `401` or `403` and a `WWW-Authenticate` header that points clients to your OAuth metadata. `protectedResourceHandler` serves that metadata document.
+mcp-handler's `withMcpAuth` calls your verifier and answers failures with `401` or `403` and a `WWW-Authenticate` header that points clients to your OAuth metadata. `protectedResourceHandler` serves that metadata document.
 
-xmcp's adapter has a `withAuth` wrapper with the same role. It takes a `verifyToken` function, optional required scopes, and the path for protected resource metadata:
-
-```typescript title="app/mcp/route.ts"
-import { xmcpHandler, withAuth, type VerifyToken } from "@xmcp/adapter";
-import { verifyWithYourAuthProvider } from "@/lib/auth";
-
-const verifyToken: VerifyToken = async (req, bearerToken) => {
-  if (!bearerToken) return undefined;
-  return verifyWithYourAuthProvider(bearerToken);
-};
-
-const handler = withAuth(xmcpHandler, {
-  verifyToken,
-  required: true,
-  requiredScopes: ["read:messages"],
-});
-
-export { handler as GET, handler as POST };
-```
+xmcp's adapter has a `withAuth` wrapper with the same role. Pass your provider's `verifyToken` callback, set `required: true`, and specify the scopes your route requires. Follow the [Next.js authentication setup](/docs/adapters/nextjs#authentication) and check that missing credentials return 401 and insufficient scopes return 403. Keep the protected resource metadata URL consistent with the public route.
 
 In a standalone xmcp server, [auth plugins](/integrations) for providers such as Better Auth, Clerk, Auth0, and WorkOS replace the hand-written verifier. A single [authorize policy](/blog/mcp-tool-permissions-rbac) can then hide tools a caller isn't allowed to use. Neither framework decides who your users are. Both need an identity provider and access rules you write and test.
 
@@ -131,3 +117,5 @@ Choose **mcp-handler** when MCP is a small feature of an existing app: a handful
 Choose **xmcp** when MCP is a product surface of its own: many tools maintained by different people, resources and prompts alongside them, interactive UIs, or a server you also want to run over STDIO.
 
 Either way, test an authenticated tool with your target client before committing. Check a denied request, input validation errors, and behavior after a production deploy. For the wider field, including the official SDK and FastMCP, read the [full framework comparison](/blog/best-mcp-server-frameworks), or start from an [xmcp template](/templates).
+
+Browse all [MCP framework comparisons](/compare).

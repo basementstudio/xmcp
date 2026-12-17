@@ -5,7 +5,7 @@ summary: "Both Python and TypeScript have official MCP SDKs. Here's how they com
 category: "guides"
 topic: "comparisons"
 date: "2026-06-30"
-lastModified: "2026-10-23"
+lastModified: "2026-12-17"
 unlisted: true
 authors:
   - 0xkoller
@@ -22,18 +22,20 @@ Both Python and TypeScript have first-party MCP SDKs in the Model Context Protoc
 | Official SDK           | `mcp` (PyPI)                                      | `@modelcontextprotocol/server` / `client` (v2)         |
 | Type safety            | Optional (mypy, pyright)                          | Built-in                                               |
 | Data science libraries | Native (pandas, numpy, scikit-learn)              | Via bindings or API calls                              |
-| Server frameworks      | FastAPI, Flask, FastMCP-python                    | xmcp, mcp-handler, FastMCP                             |
+| Server frameworks      | Python FastMCP                    | xmcp, mcp-handler, FastMCP                             |
 | Auth options           | SDK integrations and FastMCP providers            | Better Auth, Clerk, Auth0, WorkOS, Scalekit (via xmcp) |
 | Deployment             | Depends on runtime and framework                  | xmcp includes a Vercel deployment path                 |
-| Best for               | Data pipelines, ML integration, rapid prototyping | Production servers, type-safe tooling, JS/TS teams     |
+| Best for               | Data pipelines, ML integration, rapid prototyping | Shared web schemas, JS/TS teams     |
+
+## Which FastMCP do you use?
+
+Check the import before choosing a migration guide. As of December 17, 2026, [Python FastMCP 4.2.10](https://pypi.org/project/fastmcp/4.2.10/) uses `from fastmcp import FastMCP`. The [official Python SDK](https://pypi.org/project/mcp/2.3.0/) is distributed as `mcp`. The npm package [fastmcp 4.30.37](https://www.npmjs.com/package/fastmcp/v/4.30.37) is a separate TypeScript project. The [FastMCP to xmcp migration](/blog/best-mcp-server-frameworks#migrate-from-typescript-fastmcp-to-xmcp) starts from that npm package.
+
+If your Python tool already works, keep it running while you compare a TypeScript implementation. Use the same client, transport and arguments. Compare the advertised JSON schema, validation errors and structured results before moving callers.
 
 ## When Python makes sense
 
 Python is the right choice when your tools are deeply integrated with the data science ecosystem — calling numpy, running a scikit-learn model, querying a pandas DataFrame. Wrapping that in TypeScript would mean either spawning a Python subprocess or rewriting the logic, neither of which is a good tradeoff.
-
-Python also wins for rapid prototyping when you don't need the type guarantees. The `mcp` SDK is mature, FastMCP has a Python variant, and the iteration loop is fast.
-
-**Use Python when:** your tools are data science code, your team is primarily Python, or your existing backend services already run in Python.
 
 ## When TypeScript makes sense
 
@@ -45,33 +47,14 @@ Python also supports typed schemas and authentication. For example, [Python Fast
 
 Startup time, memory, and concurrency depend on dependencies, hosting, and tool behavior. Benchmark representative calls in the intended deployment. Remote API latency may dominate a lightweight tool, while local computation may make runtime choice significant.
 
-## The xmcp shortcut
+## Try a TypeScript tool
 
-If you're on TypeScript, [xmcp](/docs) eliminates most of the boilerplate advantage Python has for speed of iteration. You drop a file in `src/tools/` and it's registered automatically:
-
-```typescript title="src/tools/analyze.ts"
-import { z } from "zod";
-import { type InferSchema } from "xmcp";
-
-export const schema = {
-  data: z.string().describe("JSON data to analyze"),
-};
-
-export const metadata = {
-  name: "analyze",
-  description: "Analyze a dataset",
-};
-
-export default async function analyze({ data }: InferSchema<typeof schema>) {
-  const parsed = JSON.parse(data);
-  return { structuredContent: { rows: parsed.length } };
-}
-```
-
-No `server.addTool()` call. No transport wiring. Just the handler and the schema.
+For a concrete comparison, run the [xmcp STDIO example](https://github.com/basementstudio/xmcp/tree/main/examples/stdio-transport). Its `greet` tool accepts a string called `name`. Send `{"name":"Ada"}` and compare the text result with your Python server. Then send a number instead and check whether either implementation coerces it to a string.
 
 ## Next steps
 
 - **[How to Build an MCP Server in TypeScript](/blog/build-mcp-server-typescript)** — get a TypeScript server running in minutes with xmcp.
 - **[Best MCP Server Frameworks in 2026](/blog/best-mcp-server-frameworks)** — full comparison of xmcp, FastMCP, the official SDK, and mcp-handler.
 - **[MCP Server Authentication](/blog/mcp-server-authentication)** — add OAuth to your server with a single plugin.
+
+Browse all [MCP framework comparisons](/compare).
