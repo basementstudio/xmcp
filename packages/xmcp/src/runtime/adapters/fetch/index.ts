@@ -2,6 +2,8 @@ import { type AuthInfo, createMcpHandler } from "@modelcontextprotocol/server";
 
 import { httpRequestContextProvider } from "@/runtime/contexts/http-request-context";
 import { withMcpSpans } from "@/runtime/otel";
+import { isWebOriginAllowed } from "@/runtime/transports/http/cors/origin";
+import { readMcpBody } from "@/runtime/transports/http/request-body";
 import { extractClientInfoFromMessages } from "@/runtime/utils/client-info";
 import { createServer } from "@/runtime/utils/server";
 
@@ -20,14 +22,12 @@ export async function xmcpHandler(
   request: Request,
   options: XmcpHandlerOptions = {}
 ): Promise<Response> {
-  // Keep the original body readable so the SDK can report malformed JSON.
-  const parsedBody =
-    request.method === "POST"
-      ? await request
-          .clone()
-          .json()
-          .catch(() => undefined)
-      : undefined;
+  if (!isWebOriginAllowed(request)) {
+    return new Response(null, { status: 403 });
+  }
+  const body = await readMcpBody(request);
+  if (body instanceof Response) return body;
+  const { parsedBody } = body;
 
   return httpRequestContextProvider(
     {

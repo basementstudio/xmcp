@@ -11,35 +11,26 @@ relatedGuides:
   - "better-auth-integration"
 ---
 
-To enable JWT authentication, you can use the `jwtAuthMiddleware` middleware on your app.
+Use `jwtAuthMiddleware` to verify a bearer token on each HTTP request. Set `JWT_ISSUER` to your trusted issuer and `JWT_AUDIENCE` to the identifier that issuer uses for **this MCP server**. For HS256, share a dedicated, randomly generated secret with at least 32 bytes of entropy only with the trusted issuer.
 
 ```typescript title="src/middleware.ts"
-import { jwtAuthMiddleware, type Middleware } from "xmcp";
+import { jwtAuthMiddleware } from "xmcp";
 
-const middleware: Middleware = [
-  jwtAuthMiddleware({
-    secret: process.env.JWT_SECRET!,
-    algorithms: ["HS256"],
-  }),
-  // ... other middlewares
-];
+const { JWT_SECRET, JWT_ISSUER, JWT_AUDIENCE } = process.env;
 
-export default middleware;
-```
+if (!JWT_SECRET || !JWT_ISSUER || !JWT_AUDIENCE) {
+  throw new Error("Set JWT_SECRET, JWT_ISSUER and JWT_AUDIENCE");
+}
 
-You can customize the middleware using the configuration object containing the JWT secret and verify options.
-
-```typescript
-const middleware = jwtAuthMiddleware({
-  secret: process.env.JWT_SECRET!,
+export default jwtAuthMiddleware({
+  secret: JWT_SECRET,
   algorithms: ["HS256"],
-  issuer: "https://example.com",
-  audience: "https://example.com",
-  subject: "user-id",
-  expiresIn: "1h",
-  notBefore: "1h",
-  clockTolerance: 30,
+  issuer: JWT_ISSUER,
+  audience: JWT_AUDIENCE,
+  maxAge: "1h",
 });
 ```
 
-Check out the [jsonwebtoken](https://www.npmjs.com/package/jsonwebtoken) library for more details on the configuration options.
+The issuer sets `iat` (issued at), `exp` (expiry) and, when needed, `nbf` (earliest use). Verification checks expiry and earliest use when present. The `maxAge` option also requires an issued-at time and limits token age to one hour here. Use `expiresIn` and `notBefore` only when signing tokens.
+
+See the [JWT middleware example](https://github.com/basementstudio/xmcp/tree/main/examples/middlewares-jwt) and the [jsonwebtoken verification options](https://github.com/auth0/node-jsonwebtoken#jwtverifytoken-secretorpublickey-options-callback).

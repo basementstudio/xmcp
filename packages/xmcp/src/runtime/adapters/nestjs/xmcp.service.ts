@@ -13,7 +13,7 @@ import { Request, Response } from "express";
 import type { CorsConfig } from "@/config";
 import { httpRequestContextProvider } from "@/runtime/contexts/http-request-context";
 import { withMcpSpans } from "@/runtime/otel";
-import { setHeaders } from "@/runtime/transports/http/cors";
+import { applyMcpCors } from "@/runtime/transports/http/cors";
 import { extractClientInfoFromMessages } from "@/runtime/utils/client-info";
 import { createServer } from "@/runtime/utils/server";
 
@@ -50,6 +50,7 @@ export class XmcpService implements OnModuleInit, OnModuleDestroy {
   }
 
   async handleRequest(req: Request, res: Response): Promise<void> {
+    if (!applyMcpCors(res, corsConfig, req.headers.origin)) return;
     const requestId = randomUUID();
     const startTime = Date.now();
 
@@ -61,8 +62,6 @@ export class XmcpService implements OnModuleInit, OnModuleDestroy {
       { id: requestId, headers: req.headers, clientInfo },
       async () => {
         try {
-          setHeaders(res, corsConfig, req.headers.origin);
-
           // The body was already parsed by the framework; req.auth (attached
           // by auth middleware) is forwarded automatically.
           await nodeMcpHandler(req, res, req.body);

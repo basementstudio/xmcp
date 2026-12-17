@@ -2,6 +2,7 @@ import type { CorsConfig } from "@/config";
 import { ServerResponse } from "http";
 import { Request, Response, NextFunction, RequestHandler } from "express";
 import { buildCorsHeaders } from "./headers";
+import { isOriginAllowed } from "./origin";
 
 /**
  * Sets CORS headers on the response based on the provided configuration.
@@ -16,6 +17,20 @@ export function setHeaders(
   for (const [key, value] of Object.entries(headers)) {
     res.setHeader(key, value);
   }
+}
+
+export function applyMcpCors(
+  res: ServerResponse,
+  config: CorsConfig,
+  origin?: string
+): boolean {
+  if (!isOriginAllowed(origin, config.origin)) {
+    res.statusCode = 403;
+    res.end();
+    return false;
+  }
+  setHeaders(res, config, origin);
+  return true;
 }
 
 export function cors(config: CorsConfig): RequestHandler {

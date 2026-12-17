@@ -7,7 +7,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import type { CorsConfig } from "@/config";
 import { httpRequestContextProvider } from "@/runtime/contexts/http-request-context";
 import { withMcpSpans } from "@/runtime/otel";
-import { setHeaders } from "@/runtime/transports/http/cors";
+import { applyMcpCors } from "@/runtime/transports/http/cors";
 import { extractClientInfoFromMessages } from "@/runtime/utils/client-info";
 import { createServer } from "@/runtime/utils/server";
 
@@ -50,7 +50,7 @@ export async function xmcpHandler(
       // own finalisation after the handler has already written to reply.raw.
       reply.hijack();
 
-      setHeaders(reply.raw, corsConfig, request.headers.origin);
+      if (!applyMcpCors(reply.raw, corsConfig, request.headers.origin)) return;
 
       // Fastify already consumed the body stream, so request.body goes
       // through as the pre-parsed body. The handler writes directly to

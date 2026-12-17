@@ -37,6 +37,7 @@ import { greenCheck } from "@/runtime/utils/terminal";
 import homeTemplate from "../../templates/home";
 import { HttpTransportOptions } from "./base-streamable-http";
 import { cors } from "./cors";
+import { isOriginAllowed } from "./cors/origin";
 import { DEFAULT_CORS_CONFIG } from "./cors/defaults";
 
 // Stateless HTTP Transport wrapper. Protocol handling is delegated to the MCP
@@ -87,7 +88,13 @@ export class StatelessStreamableHTTPTransport {
         console.error("[HTTP-server] Error handling MCP request:", error),
     });
 
-    // Setup JSON parsing middleware FIRST
+    this.app.use(this.endpoint, (req, res, next) => {
+      if (!isOriginAllowed(req.headers.origin, this.corsConfig.origin)) {
+        res.sendStatus(403);
+        return;
+      }
+      next();
+    });
     this.app.use(express.json({ limit: this.options.bodySizeLimit || "10mb" }));
 
     this.setupInitialRoutes();

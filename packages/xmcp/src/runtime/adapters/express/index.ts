@@ -7,7 +7,7 @@ import { Request, Response } from "express";
 import type { CorsConfig } from "@/config";
 import { httpRequestContextProvider } from "@/runtime/contexts/http-request-context";
 import { withMcpSpans } from "@/runtime/otel";
-import { setHeaders } from "@/runtime/transports/http/cors";
+import { applyMcpCors } from "@/runtime/transports/http/cors";
 import { extractClientInfoFromMessages } from "@/runtime/utils/client-info";
 import { createServer } from "@/runtime/utils/server";
 
@@ -37,14 +37,13 @@ const nodeMcpHandler = toNodeHandler(mcpHandler, {
 });
 
 export async function xmcpHandler(req: Request, res: Response) {
+  if (!applyMcpCors(res, corsConfig, req.headers.origin)) return;
   const id = randomUUID();
   const clientInfo = extractClientInfoFromMessages(req.body);
 
   await httpRequestContextProvider(
     { id, headers: req.headers, clientInfo },
     async () => {
-      setHeaders(res, corsConfig, req.headers.origin);
-
       // express.json() already consumed the stream; pass the parsed body.
       // req.auth (attached by auth middleware) is forwarded automatically.
       await nodeMcpHandler(req, res, req.body);

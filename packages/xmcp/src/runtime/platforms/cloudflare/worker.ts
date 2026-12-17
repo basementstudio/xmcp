@@ -6,6 +6,8 @@ import {
 
 import { httpRequestContextProvider } from "@/runtime/contexts/http-request-context";
 import { withMcpSpans } from "@/runtime/otel";
+import { isWebOriginAllowed } from "@/runtime/transports/http/cors/origin";
+import { readMcpBody } from "@/runtime/transports/http/request-body";
 import { extractClientInfoFromMessages } from "@/runtime/utils/client-info";
 import { createServer } from "@/runtime/utils/server";
 import type { WebMiddleware, WebMiddlewareContext } from "@/types/middleware";
@@ -135,10 +137,9 @@ async function handleMcpRequest(
   authInfo?: AuthInfo
 ): Promise<Response> {
   const requestId = crypto.randomUUID();
-  const requestPayload = await request
-    .clone()
-    .json()
-    .catch(() => undefined);
+  const body = await readMcpBody(request);
+  if (body instanceof Response) return addCorsHeaders(body, requestOrigin);
+  const requestPayload = body.parsedBody;
   const clientInfo = extractClientInfoFromMessages(requestPayload);
 
   // Convert Web Request headers to a format compatible with httpRequestContext
@@ -194,15 +195,16 @@ export default {
 
     log(`${request.method} ${pathname}`);
 
-    // Handle CORS preflight
-    if (request.method === "OPTIONS") {
-      return handleCorsPreflightRequest(requestOrigin);
-    }
-
-    // Normalize the MCP endpoint path
     const mcpEndpoint = httpConfig.endpoint?.startsWith("/")
       ? httpConfig.endpoint
       : `/${httpConfig.endpoint || "mcp"}`;
+
+    if (pathname === mcpEndpoint && !isWebOriginAllowed(request)) {
+      return new Response(null, { status: 403 });
+    }
+    if (request.method === "OPTIONS") {
+      return handleCorsPreflightRequest(requestOrigin);
+    }
 
     // Health check endpoint (no auth required)
     if (pathname === "/health") {

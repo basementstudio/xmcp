@@ -7,5 +7,17 @@ export function normalizeServerSetup(
   if (typeof value !== "function") {
     throw new Error("src/middleware.ts must export setup as a function");
   }
-  return value as McpServerSetup;
+  const setup = value as McpServerSetup;
+  return (server) => {
+    server.registerTool = rejectRegistration;
+    server.registerPrompt = rejectRegistration;
+    server.registerResource = rejectRegistration;
+    return setup(server);
+  };
+}
+
+function rejectRegistration(): never {
+  throw new Error(
+    "Cannot register components in setup. Use xmcp component files so authorization and middleware apply."
+  );
 }

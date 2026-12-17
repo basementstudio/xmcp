@@ -69,7 +69,11 @@ export type CorsConfig = z.infer<typeof corsConfigSchema>;
 const httpTransportObjectBaseSchema = z.object({
   port: z.number().default(3001),
   host: z.string().default("127.0.0.1"),
-  bodySizeLimit: z.number().default(1024 * 1024 * 10), // 10MB
+  bodySizeLimit: z
+    .number()
+    .int()
+    .positive()
+    .default(1024 * 1024 * 10), // 10MB
   debug: z.boolean().default(false),
   endpoint: z.string().default("/mcp"),
   // Omission preserves the SDK default; zero refuses modern subscription streams.

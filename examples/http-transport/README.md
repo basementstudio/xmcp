@@ -11,6 +11,8 @@ pnpm start
 
 The server listens at `http://localhost:3001/mcp`.
 
+The example accepts JSON bodies up to 1 MiB. It allows the browser inspector at `http://localhost:6274` and clients that send no `Origin`. Set `http.cors.origin` to your inspector's exact origin if it differs. Origin checks do not authenticate clients.
+
 ## Subscription streams
 
 This example sets `http.maxSubscriptions: 0` because its component roster is
