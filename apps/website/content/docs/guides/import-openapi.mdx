@@ -97,15 +97,16 @@ to `fetch`.
 The following commands use the repository build. Version 0.3.0 is not available
 on npm yet. From the root of the [xmcp repository](https://github.com/basementstudio/xmcp)
 with dependencies installed, build the CLI and generate the sample PUT tool
-in a fresh directory:
+in the example’s Git-ignored preview directory:
 
 ```sh
 pnpm exec turbo run build --filter=@xmcp-dev/cli
 node packages/cli/dist/index.js import-openapi examples/openapi-import/openapi.json \
-  --operations update-pet --auth-env PET_API_AUTH --out put-preview
+  --operations update-pet --auth-env PET_API_AUTH \
+  --out examples/openapi-import/generated-preview
 ```
 
-The generated `put-preview/update-pet.ts` requires `id` and `body.name`.
+The generated `generated-preview/update-pet.ts` requires `id` and `body.name`.
 It also accepts `body.active` and the optional `X-Request-Label` header.
 Select `get-pet,update-pet` to generate both tools together.
 
@@ -140,7 +141,11 @@ values produce an error without including the value.
 
 ### Runtime credentials
 
-Set `PET_API_AUTH` in the server environment before calling `update-pet`.
+The example server loads tools from `src/tools` and skips `generated-preview`.
+To call the checked-in `update-pet` tool, follow the
+[example setup instructions](https://github.com/basementstudio/xmcp/tree/main/examples/openapi-import#openapi-import).
+Start the local API and the xmcp server in separate terminals with the same
+`PET_API_AUTH` value, then connect your MCP client to `http://localhost:3001/mcp`.
 
 `--auth-env` names an environment variable containing the **complete Authorization
 header value**, including `Bearer` or `Basic` when needed. The generated handler
@@ -173,7 +178,8 @@ To regenerate the PUT preview after reviewing any edits, use the local build:
 
 ```sh
 node packages/cli/dist/index.js import-openapi examples/openapi-import/openapi.json \
-  --operations update-pet --auth-env PET_API_AUTH --out put-preview --overwrite
+  --operations update-pet --auth-env PET_API_AUTH \
+  --out examples/openapi-import/generated-preview --overwrite
 ```
 
 `--overwrite` replaces the entire generated file, including manual edits. It never
