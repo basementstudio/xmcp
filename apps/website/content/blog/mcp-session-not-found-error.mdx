@@ -5,7 +5,7 @@ summary: "Why MCP clients get an HTTP 404 'Session not found' after an MCP serve
 category: "guides"
 topic: "production"
 date: "2026-06-19"
-lastModified: "2026-10-23"
+lastModified: "2026-12-17"
 unlisted: true
 authors:
   - 0xkoller
@@ -50,6 +50,8 @@ The structural fix is to not keep per-client session state on the server at all.
 
 This is how **xmcp's HTTP transport works by default — it's strictly stateless.** Each request carries everything the server needs to handle it; the server never relies on memory from a previous request. A restart does not invalidate a stored MCP session because no such session is retained. Requests can still fail during a deployment or time out; handle retries according to the operation’s side effects.
 
+An xmcp server never sends an `Mcp-Session-Id` header, so clients have no session ID to hold. Session-only requests get `405 Method Not Allowed` with `allow: POST`: a `GET` to open a standalone stream, and a `DELETE` to end a session. That's expected; see [MCP 405 Method Not Allowed and 406 Not Acceptable](/blog/mcp-405-method-not-allowed).
+
 Enabling it is just the standard HTTP transport:
 
 ```typescript title="xmcp.config.ts"
@@ -76,9 +78,24 @@ That's the whole bargain: by refusing to hide state on the server, a stateless s
 - **Does the error appear right after a deploy or restart?** → stale session against a stateful server.
 - **Does it appear intermittently under load?** → autoscaling is routing requests to instances without the session.
 - **Does a fresh client connection work fine?** → confirms it's session staleness, not a server outage.
+- **Does the client get `405` instead of `404`?** → the server is stateless and the client sent a session-only `GET` or `DELETE`.
+
+To check which mode a server runs in, send an `initialize` request and look for an `Mcp-Session-Id` response header. A stateless server, such as xmcp, doesn't return one:
+
+```bash
+curl -s -D - -o /dev/null http://localhost:3001/mcp \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"check","version":"1"}}}' \
+  | grep -i '^mcp-session-id:'
+```
+
+No output means no session ID was issued, so there's no session to lose.
 
 ## Takeaway
 
 `Session not found` is a stateful-HTTP failure mode, not a bug in your tools. You can patch around it by making clients re-initialize, but the clean answer is a **stateless server** that has no per-client memory to lose. That's the model xmcp uses, which is also what makes it deploy cleanly to serverless.
+
+The `2026-07-28` protocol revision removes `Mcp-Session-Id` from Streamable HTTP entirely. See the [stateless migration guide](/blog/mcp-2026-07-28-stateless-migration) for what replaces it.
 
 For more on how the transports differ, see [MCP Transports Explained](/blog/mcp-server-transports-explained), and for connection problems that show up _before_ you ever get a session, see [Fix: MCP Server Won't Connect in Claude Desktop](/blog/fix-mcp-server-claude-desktop-connection).

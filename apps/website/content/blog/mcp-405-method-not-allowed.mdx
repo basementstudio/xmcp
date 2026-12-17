@@ -1,0 +1,189 @@
+---
+title: "MCP 405 Method Not Allowed and 406 Not Acceptable: Fixes"
+description: "Why an MCP endpoint answers 405 or 406, which requests cause it, and how to fix the client or URL without changing the server."
+summary: "An MCP Streamable HTTP endpoint answers 405 Method Not Allowed to GET and DELETE when it is stateless, and 406 Not Acceptable when a POST omits the right Accept header. Here's how to tell which request caused it and how to fix the client or URL."
+category: "guides"
+topic: "production"
+date: "2026-12-17"
+unlisted: true
+authors:
+  - valebearzotti
+ogDescription: "Why an MCP endpoint answers 405 or 406, and how to fix the client or URL."
+---
+
+You open your MCP endpoint in a browser, or a client fails to connect, and the server answers:
+
+```http
+HTTP/1.1 405 Method Not Allowed
+allow: POST
+content-type: application/json
+
+{"jsonrpc":"2.0","error":{"code":-32000,"message":"Method not allowed."},"id":null}
+```
+
+Or, from a script that posts to the endpoint:
+
+```http
+HTTP/1.1 406 Not Acceptable
+
+{"jsonrpc":"2.0","error":{"code":-32000,"message":"Not Acceptable: Client must accept both application/json and text/event-stream"},"id":null}
+```
+
+Neither response means the server is down. The server received a request it doesn't serve. A `405` means the HTTP method isn't supported. A `406` means the `Accept` header doesn't allow the response formats the endpoint can send.
+
+## Quick diagnostic
+
+Send one valid MCP request. If this succeeds, the server is fine and the failing client is sending the wrong request:
+
+```bash
+curl -i http://localhost:3001/mcp \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -H "mcp-protocol-version: 2025-06-18" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
+
+Expected result: `HTTP/1.1 200 OK` and a `text/event-stream` body with a `result.tools` array.
+
+If you also get `405` or `406` here, check the URL path and the server logs. If you get `401`, the endpoint needs credentials: see [MCP Server Returns 401 Unauthorized](/blog/mcp-server-401-unauthorized).
+
+## Which request caused it
+
+| Request                                            | Stateless xmcp response | Why                                                |
+| -------------------------------------------------- | ----------------------- | -------------------------------------------------- |
+| `GET /mcp` from a browser                          | `405`, `allow: POST`    | There is no page at the MCP endpoint               |
+| `GET /mcp` with `Accept: text/event-stream`        | `405`, `allow: POST`    | No standalone SSE stream without a session         |
+| `DELETE /mcp`                                      | `405`                   | No session to terminate                            |
+| `POST /mcp` without `text/event-stream` in Accept  | `406`                   | The client must accept both JSON and SSE responses |
+| `GET /mcp/sse` (an old SSE URL under the endpoint) | `405`                   | The legacy SSE transport is not served             |
+| `POST /` or `POST /sse`                            | `404`                   | Wrong path; the MCP endpoint is `/mcp` by default  |
+
+## Reproduce it
+
+Use the [HTTP transport example](https://github.com/basementstudio/xmcp/tree/main/examples/http-transport). From a clone of the xmcp repository:
+
+```bash
+pnpm install
+pnpm --filter xmcp --filter @xmcp-dev/compiler build
+cd examples/http-transport
+pnpm build
+node dist/http.js
+```
+
+In another terminal:
+
+```bash
+curl -i http://localhost:3001/mcp
+curl -i -X DELETE http://localhost:3001/mcp
+curl -i http://localhost:3001/mcp \
+  -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
+
+The first two return `405 Method Not Allowed` with `{"code":-32000,"message":"Method not allowed."}`. The third returns `406 Not Acceptable` with the `Client must accept both application/json and text/event-stream` message.
+
+A bridge configured for the legacy SSE transport fails the same way. With the server running:
+
+```bash
+npx -y mcp-remote@0.19.0 http://localhost:3001/mcp --transport sse-only
+```
+
+The bridge logs `SseError: SSE error: Non-200 status code (405)` and exits.
+
+## Fix
+
+The server is doing the right thing, so the fix goes in the client or its configuration.
+
+**Opening the endpoint in a browser.** A `405` on `GET /mcp` is expected. To check that the server is up, open the home page at `http://localhost:3001/` or request the health route:
+
+```bash
+curl http://localhost:3001/health
+```
+
+Expected result: `{"status":"ok","transport":"streamable-http","mode":"stateless"}`.
+
+**A client or bridge set to SSE.** Point it at the Streamable HTTP endpoint and let it use HTTP. For `mcp-remote`, drop `--transport sse-only` or `sse-first`; the default `http-first` strategy posts to the endpoint:
+
+```json title="claude_desktop_config.json"
+{
+  "mcpServers": {
+    "my-project": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "http://localhost:3001/mcp"]
+    }
+  }
+}
+```
+
+In Cursor, use `url` with the endpoint itself, not an `/sse` path:
+
+```json title=".cursor/mcp.json"
+{
+  "mcpServers": {
+    "my-project": {
+      "url": "http://localhost:3001/mcp"
+    }
+  }
+}
+```
+
+**A wrong path.** Use the path from the server's startup line, for example `MCP Server running on http://127.0.0.1:3001/mcp`. If you changed it with [`http.endpoint`](/docs/configuration/transports), use the same value in the client. With a path like `http://localhost:3001/`, `mcp-remote` receives `404`, falls back to SSE, and fails with `Invalid content type, expected "text/event-stream"`, which hides the real cause.
+
+**A hand-written client that gets 406.** Send both media types on every POST:
+
+```http
+Accept: application/json, text/event-stream
+Content-Type: application/json
+```
+
+Then read the response by its `Content-Type`: a JSON body or an SSE stream.
+
+**A Next.js route that answers 405 to POST.** Next.js returns `405` for any method a route doesn't export. Export the handler for both methods:
+
+```typescript title="src/app/mcp/route.ts"
+import { xmcpHandler } from "@xmcp/adapter";
+
+export { xmcpHandler as GET, xmcpHandler as POST };
+```
+
+## Verify the fix
+
+Run the quick diagnostic request again. Expected result: `200 OK` with your tools listed. Then reconnect the client. With `mcp-remote`, the log shows `Using transport strategy: http-first` and no `SseError`.
+
+## Stateful and stateless servers
+
+The response to `GET` and `DELETE` depends on the transport mode, not on a bug.
+
+- **Stateless (xmcp's HTTP transport, and every xmcp adapter).** Each request is handled on its own, so there is no session stream to open with `GET` and no session to end with `DELETE`. Both return `405` with `allow: POST`. Clients should treat a `405` on `GET` as "no standalone stream" and continue with POST.
+- **Stateful servers.** A server that issues an `Mcp-Session-Id` may accept `GET` with that header to open a server-to-client stream, and `DELETE` to end the session. A stateful server can still answer `405` to `GET` if it doesn't offer the stream.
+- **The `2026-07-28` protocol revision.** Sessions and the `GET` stream were removed. Change notifications use a `subscriptions/listen` request instead. See the [stateless migration guide](/blog/mcp-2026-07-28-stateless-migration).
+
+Don't add a `GET` handler or session state to make the `405` go away. A client that needs a stream should use the request types the server supports.
+
+## Tested with
+
+xmcp 1.17.0, `@modelcontextprotocol/server` 2.4.0, mcp-remote 0.19.0, and Node.js 26.13.1 on macOS, using the `http-transport` example.
+
+## Common questions
+
+### Is a 405 on GET /mcp an error?
+
+No. A stateless MCP endpoint only accepts POST. A browser visit, a health check that uses `GET /mcp`, or a client probing for an SSE stream gets `405` by design. Use `/health` for health checks.
+
+### Why does curl get 406 when the MCP Inspector works?
+
+The Inspector sends `Accept: application/json, text/event-stream`. A bare `curl` request with only `Content-Type` doesn't, so the endpoint refuses to choose a response format for it.
+
+### Does the 405 mean my client is too old?
+
+Sometimes. Clients built for the 2024 HTTP+SSE transport open a `GET` stream first. Update the client, or configure it for Streamable HTTP. With `mcp-remote`, use the default `http-first` strategy.
+
+### Should I allow GET in CORS settings to fix it?
+
+No. CORS controls which browser origins may call the endpoint. It doesn't add methods to the MCP handler, and a `405` isn't a CORS failure. A rejected origin returns `403`.
+
+## Next steps
+
+- **[Fix: MCP Server Won't Connect in Claude Desktop](/blog/fix-mcp-server-claude-desktop-connection)** for the rest of the connection checklist.
+- **[MCP Server Returns 401 Unauthorized](/blog/mcp-server-401-unauthorized)** if the endpoint answers once you fix the request, but refuses your credentials.
+- **[MCP Transports Explained](/blog/mcp-server-transports-explained)** for how STDIO, Streamable HTTP, and SSE differ.

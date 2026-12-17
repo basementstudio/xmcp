@@ -1,0 +1,214 @@
+---
+title: "MCP Server Returns 401 Unauthorized: Causes & Fixes"
+description: "Why an MCP server answers 401 Unauthorized in Claude, Cursor, or mcp-remote, and how to send the right credentials without weakening auth."
+summary: "Your MCP server answers 401 Unauthorized even though you have a key. Here's how to check what the client actually sends, why a server can reject a correct key, and how to configure Claude Desktop, Cursor, and mcp-remote to authenticate every request."
+category: "guides"
+topic: "production"
+date: "2026-12-17"
+unlisted: true
+authors:
+  - valebearzotti
+ogDescription: "Why an MCP server answers 401, and how to send credentials on every request."
+---
+
+Your server is running, but the client can't list or call tools. The server answers `401 Unauthorized` with one of these bodies:
+
+```text
+{"error":"Unauthorized: Missing or invalid API key"}
+{"error":"Unauthorized: Missing or malformed Authorization header"}
+{"error":"Unauthorized: Missing access token"}
+{"error":"Unauthorized: Invalid or expired token"}
+```
+
+The first comes from xmcp's `apiKeyAuthMiddleware`. The others come from `jwtAuthMiddleware`. In Claude Desktop with the `mcp-remote` bridge, the log shows:
+
+```text
+The remote server answered 401 Unauthorized, and --no-oauth is set, so no sign-in was started. Check the credentials sent with --header, --header-file or --header-command.
+```
+
+Without `--no-oauth`, `mcp-remote` treats the `401` as an OAuth challenge and opens a browser sign-in instead.
+
+A `401` means the request arrived without credentials the server accepts. Fix what the client sends, or what the server compares it against. Don't remove the middleware.
+
+## Quick diagnostic
+
+Call the endpoint twice: once without credentials and once with the header your middleware reads. Replace `x-api-key` and the value with your own:
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3001/mcp \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+
+curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3001/mcp \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -H "x-api-key: $XMCP_API_KEY" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
+
+| Result       | Meaning                                                         |
+| ------------ | --------------------------------------------------------------- |
+| `401`, `200` | The server works. Your client isn't sending the header          |
+| `401`, `401` | The server rejects the key. Check the server's environment      |
+| `200`, `200` | Auth isn't running on this endpoint                             |
+| `403`, `403` | The request was refused before auth, usually by an origin check |
+
+`/health` and `/` answer without credentials, so a `200` there doesn't prove that your key works.
+
+## Common causes
+
+1. **The client doesn't send the header.** A Cursor `url` entry or an `mcp-remote` command with no headers sends nothing.
+2. **The header name is wrong.** `apiKeyAuthMiddleware` reads `x-api-key` unless you set `headerName`. `Authorization: Bearer <key>` gets a `401` from it.
+3. **The server never loaded the key.** The built server loads `.env` from the current working directory. Started from another directory, it logs `injected env (0) from .env`, `process.env.API_KEY` is `undefined`, and every key is rejected.
+4. **The bridge starts OAuth for a server that uses a static key.** `mcp-remote` opens a browser on a `401` unless you pass `--no-oauth`.
+5. **An OAuth token is missing or expired.** The server answers `401` with a `WWW-Authenticate` header. Finish or repeat the client's sign-in. See [MCP Server Authentication](/blog/mcp-server-authentication).
+
+## Reproduce it
+
+Use the [API key middleware example](https://github.com/basementstudio/xmcp/tree/main/examples/middlewares-api-key). Its `.env` sets a demo key, `API_KEY=12345`. From a clone of the xmcp repository:
+
+```bash
+pnpm install
+pnpm --filter xmcp --filter @xmcp-dev/compiler build
+cd examples/middlewares-api-key
+pnpm build
+```
+
+Start the server from another directory, so `.env` isn't found:
+
+```bash
+cd /tmp
+node /ABSOLUTE/PATH/TO/xmcp/examples/middlewares-api-key/dist/http.js
+```
+
+The startup log shows `injected env (0) from .env`. A request with the correct key still fails:
+
+```bash
+curl -i http://localhost:3001/mcp \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -H "x-api-key: 12345" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
+
+Result: `HTTP/1.1 401 Unauthorized` and `{"error":"Unauthorized: Missing or invalid API key"}`.
+
+Stop the server and start it from the example directory instead:
+
+```bash
+cd /ABSOLUTE/PATH/TO/xmcp/examples/middlewares-api-key
+pnpm start
+```
+
+The log shows `injected env (1) from .env`, and the same request returns `200` with the `greet` tool. Without the header, or with `Authorization: Bearer 12345`, it still returns `401`.
+
+## Fix
+
+### Give the server its key
+
+Set the variable in the server's own environment. Locally, start the server from the project directory with `pnpm start` or `pnpm dev`. In production, set it in your host's environment settings. Don't rely on a `.env` file being next to wherever the process starts.
+
+### Send the header from Claude Desktop
+
+Claude Desktop runs `mcp-remote` as a local process. Pass the header, read the value from `env`, and disable OAuth for a static-key server:
+
+```json title="claude_desktop_config.json"
+{
+  "mcpServers": {
+    "my-project": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "http://localhost:3001/mcp",
+        "--header",
+        "x-api-key:${XMCP_API_KEY}",
+        "--no-oauth"
+      ],
+      "env": {
+        "XMCP_API_KEY": "your-api-key"
+      }
+    }
+  }
+}
+```
+
+Leave no space after the colon in `x-api-key:${XMCP_API_KEY}`. Some clients split arguments on spaces. To keep the key out of the process list, use `--header-file /ABSOLUTE/PATH/TO/headers.txt` with one `x-api-key: your-api-key` line. Keep that file out of version control.
+
+Fully quit and reopen Claude Desktop after the edit.
+
+### Send the header from Cursor
+
+Cursor connects to HTTP servers directly and accepts `headers`:
+
+```json title=".cursor/mcp.json"
+{
+  "mcpServers": {
+    "my-project": {
+      "url": "http://localhost:3001/mcp",
+      "headers": {
+        "x-api-key": "${env:XMCP_API_KEY}"
+      }
+    }
+  }
+}
+```
+
+Cursor resolves `${env:XMCP_API_KEY}` from its own environment. The [developer CLI](/docs/getting-started/connecting#reuse-named-clients-and-environment-references) can generate this entry from a header definition.
+
+### Match the header name
+
+Send the header your middleware reads. If clients can only send `Authorization: Bearer`, use `jwtAuthMiddleware` or an OAuth provider, or set `headerName` on `apiKeyAuthMiddleware`:
+
+```typescript title="src/middleware.ts"
+import { apiKeyAuthMiddleware } from "xmcp";
+
+export default apiKeyAuthMiddleware({
+  headerName: "x-api-key",
+  validateApiKey: async (apiKey) => apiKey === process.env.API_KEY,
+});
+```
+
+If a client can't send custom headers at all, it can't use API key auth. Add [OAuth](/docs/guides/authentication) for that client instead of removing the check.
+
+## Verify the fix
+
+Run the two quick diagnostic requests again. Expected result: `401` without the header, `200` with it. Then connect the client:
+
+- **mcp-remote:** the log shows `Using custom headers: x-api-key` and `Replacing ${XMCP_API_KEY} with environment value in header 'x-api-key'`, then `[Remote→Local]` responses.
+- **Claude Desktop or Cursor:** the server's tools appear and a call to one returns a result.
+
+## Stateful and stateless servers
+
+xmcp's HTTP transport is stateless. Every request is authenticated on its own, and no server-side session remembers that an earlier request had a valid key. The client must send the same credentials on `initialize`, `tools/list`, and every `tools/call`. A client that sends the header only on its first request gets a `401` on the next one.
+
+Stateful servers keep a session ID, but the [MCP authorization specification](https://modelcontextprotocol.io/specification/2025-06-18/basic/authorization) still requires authorization on every HTTP request in the same session. Don't build a cache that trusts a session or client ID in place of credentials.
+
+## Tested with
+
+xmcp 1.17.0, `@modelcontextprotocol/server` 2.4.0, mcp-remote 0.19.0, and Node.js 26.13.1 on macOS, using the `middlewares-api-key` example. If `mcp-remote` reports an unknown `--no-oauth` option, run `npx -y mcp-remote@latest`.
+
+## Common questions
+
+### What's the difference between 401 and 403 from an MCP server?
+
+`401` means the credentials are missing or invalid. `403` means the server understood the request and refused it, for example a browser origin that isn't in [`http.cors.origin`](/docs/configuration/transports#cors), or a token without the required scope.
+
+### Why does MCP Inspector work but Claude Desktop gets 401?
+
+The Inspector sends the headers you type into its connection form. Claude Desktop only sends what its config tells `mcp-remote` to send. Add `--header` to the args.
+
+### Why does mcp-remote open a browser?
+
+It treats a `401` as an OAuth challenge by default. For a server that uses a static key, pass `--no-oauth` with `--header`. For an OAuth server, complete the sign-in.
+
+### Is it safe to turn off auth while I debug?
+
+No. Debug with the two curl requests above instead. They tell you whether the client or the server is wrong without exposing the endpoint.
+
+## Next steps
+
+- **[Fix: MCP Server Won't Connect in Claude Desktop](/blog/fix-mcp-server-claude-desktop-connection)** for the rest of the connection checklist.
+- **[Securing Your MCP Server](/blog/securing-your-mcp-server)** for API keys, JWTs, and OAuth in production.
+- **[MCP Tools Not Showing in Claude or Cursor](/blog/mcp-tools-not-showing)** if the client connects but your tools are missing.
