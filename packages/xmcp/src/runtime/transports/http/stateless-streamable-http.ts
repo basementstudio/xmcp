@@ -39,11 +39,6 @@ import { HttpTransportOptions } from "./base-streamable-http";
 import { cors } from "./cors";
 import { DEFAULT_CORS_CONFIG } from "./cors/defaults";
 
-// Global type declarations for tool name context
-declare global {
-  var __XMCP_CURRENT_TOOL_NAME: string | string[] | undefined;
-}
-
 // Stateless HTTP Transport wrapper. Protocol handling is delegated to the MCP
 // SDK's createMcpHandler, which serves 2026-07-28 requests natively and
 // answers 2025-era traffic through its stateless fallback (a fresh server per
@@ -246,7 +241,6 @@ export class StatelessStreamableHTTPTransport {
 
       if (toolNames.length > 0) {
         storeToolNamesOnRequestHeaders(req, toolNames);
-        global.__XMCP_CURRENT_TOOL_NAME = toolNames[0];
       }
     } catch (error) {
       // no op
@@ -258,13 +252,6 @@ export class StatelessStreamableHTTPTransport {
     res: Response
   ): Promise<void> {
     const requestClientInfo = extractClientInfoFromMessages(req.body);
-
-    res.on("finish", () => {
-      global.__XMCP_CURRENT_TOOL_NAME = undefined;
-    });
-    res.on("close", () => {
-      global.__XMCP_CURRENT_TOOL_NAME = undefined;
-    });
 
     setHttpRequestContext({ clientInfo: requestClientInfo });
 

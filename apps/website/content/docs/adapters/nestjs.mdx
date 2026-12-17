@@ -300,6 +300,8 @@ export const McpAuthGuard = createMcpAuthGuard({
 });
 ```
 
+`required` defaults to `true` when `requiredScopes` is set, and to `false` otherwise. The guard accepts the `Bearer` scheme in any case and rejects tokens whose `expiresAt` has passed.
+
 ### Enable Authentication
 
 To enable authentication, add the guard to your controller:

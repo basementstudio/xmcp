@@ -23,7 +23,7 @@ export interface McpAuthConfig {
   verifyToken: (
     token: string
   ) => Promise<Omit<AuthInfo, "token">> | Omit<AuthInfo, "token">;
-  /** If true, requests without tokens will be rejected. Default: false */
+  /** If true, requests without tokens will be rejected. Default: true when requiredScopes is set, otherwise false */
   required?: boolean;
   /** Scopes required for access. If not provided, any valid token is accepted. */
   requiredScopes?: string[];
@@ -38,10 +38,13 @@ export function createMcpAuthGuard(config: McpAuthConfig): Type<CanActivate> {
       const authHeader = request.headers.authorization;
 
       const resourceMetadataUrl = buildResourceMetadataUrl(request);
+      const token = authHeader?.match(/^bearer\s+(\S+)\s*$/i)?.[1];
+      const required =
+        config.required ?? Boolean(config.requiredScopes?.length);
 
       // No token provided
-      if (!authHeader?.startsWith("Bearer ")) {
-        if (config.required) {
+      if (!token) {
+        if (required) {
           const scopeParam = config.requiredScopes?.length
             ? `, scope="${config.requiredScopes.join(" ")}"`
             : "";
@@ -57,10 +60,15 @@ export function createMcpAuthGuard(config: McpAuthConfig): Type<CanActivate> {
         return true; // Allow without auth
       }
 
-      const token = authHeader.slice(7);
-
       try {
         const authResult = await config.verifyToken(token);
+
+        if (
+          authResult.expiresAt !== undefined &&
+          authResult.expiresAt < Date.now() / 1000
+        ) {
+          throw new Error("Token has expired");
+        }
 
         // Check required scopes
         if (config.requiredScopes?.length) {

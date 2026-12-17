@@ -8,16 +8,16 @@ export function buildCorsHeaders(
 
   if (config.origin !== undefined) {
     if (config.origin === true) {
+      headers["Vary"] = "Origin";
       if (requestOrigin) {
         headers["Access-Control-Allow-Origin"] = requestOrigin;
       }
     } else if (config.origin !== false) {
       if (Array.isArray(config.origin)) {
-        const matchedOrigin =
-          requestOrigin && config.origin.includes(requestOrigin)
-            ? requestOrigin
-            : config.origin[0] || "*";
-        headers["Access-Control-Allow-Origin"] = matchedOrigin;
+        headers["Vary"] = "Origin";
+        if (requestOrigin && config.origin.includes(requestOrigin)) {
+          headers["Access-Control-Allow-Origin"] = requestOrigin;
+        }
       } else {
         headers["Access-Control-Allow-Origin"] = String(config.origin);
       }

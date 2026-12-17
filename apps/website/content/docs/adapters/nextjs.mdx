@@ -113,3 +113,5 @@ const handler = withAuth(xmcpHandler, options);
 
 export { handler as GET, handler as POST };
 ```
+
+`required` defaults to `true` when `requiredScopes` is set, and to `false` otherwise. Expired tokens are rejected.

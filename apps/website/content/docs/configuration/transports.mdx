@@ -111,6 +111,8 @@ const config: XmcpConfig = {
 export default config;
 ```
 
+`origin` accepts `"*"`, a single origin, `true` to reflect the request origin, `false` to omit the header, or an array of allowed origins. With an array, only a request origin in the list is returned in `Access-Control-Allow-Origin`, and an empty array allows none.
+
 ## STDIO transport
 
 The `stdio` configuration customizes the STDIO transport. Set it to `true` to use defaults, or provide an object to override specific options:

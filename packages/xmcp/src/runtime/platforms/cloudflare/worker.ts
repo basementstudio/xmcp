@@ -40,15 +40,13 @@ async function resolveWebMiddleware(): Promise<WebMiddleware[]> {
   }
 
   if (!resolvedMiddlewarePromise) {
-    resolvedMiddlewarePromise = (async () => {
-      try {
-        const module = await middleware();
-        return normalizeWebMiddleware(module?.default);
-      } catch (error) {
-        console.error("[Cloudflare-MCP] Failed to load middleware:", error);
-        return [];
+    resolvedMiddlewarePromise = middleware().then(
+      (module) => normalizeWebMiddleware(module?.default),
+      (error) => {
+        resolvedMiddlewarePromise = null;
+        throw error;
       }
-    })();
+    );
   }
 
   return resolvedMiddlewarePromise;

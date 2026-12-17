@@ -136,7 +136,11 @@ export function withAuth(
   config: AuthConfig
 ): (request: Request) => Promise<Response> {
   return async (req: Request) => {
-    const { verifyToken, required = false, requiredScopes } = config;
+    const {
+      verifyToken,
+      requiredScopes,
+      required = Boolean(requiredScopes?.length),
+    } = config;
 
     // Extract bearer token
     const bearerToken = extractBearerToken(req);

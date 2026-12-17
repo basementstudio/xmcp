@@ -12,6 +12,7 @@ export interface HttpRequestContext {
 
 export const httpRequestContext = createContext<HttpRequestContext>({
   name: "http-request-context",
+  fallback: false,
 });
 
 export const setHttpRequestContext = httpRequestContext.setContext;
