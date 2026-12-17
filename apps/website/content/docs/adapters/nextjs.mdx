@@ -70,7 +70,9 @@ export { xmcpHandler as GET, xmcpHandler as POST };
   supports those features.
 </Callout>
 
-Handle browser preflight requests in Next.js. In `xmcp.config.ts`, set [`http.cors.origin`](/docs/configuration/transports#cors) to the same origins your host allows and rebuild. By default, xmcp returns HTTP 403 for requests with an `Origin` header.
+For cross-origin browser clients, [configure CORS in your Next.js route](https://nextjs.org/docs/app/api-reference/file-conventions/route#cors). Handle `OPTIONS` preflight requests and include `Access-Control-Allow-Origin` on both preflight and MCP responses for allowed origins.
+
+The adapter checks the request origin but leaves response headers to Next.js. Set [`http.cors.origin`](/docs/configuration/transports#cors) in `xmcp.config.ts` to the same origins your route allows and rebuild. By default, xmcp returns HTTP 403 for requests with an `Origin` header.
 
 ## Authentication
 
