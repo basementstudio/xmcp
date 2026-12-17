@@ -375,6 +375,10 @@ ${body ? `  if (args.body !== undefined) setHeader("Content-Type", "application/
 `;
 }
 
+export function supportsOpenApiMethod(method: string): boolean {
+  return ["get", "post", "put", "patch", "delete"].includes(method);
+}
+
 export function inspectOpenApi(input: unknown) {
   const document = object(input, "OpenAPI document");
   if (
@@ -445,7 +449,7 @@ export function buildOpenApiTools(
       selected ? selected.has(candidate.id) : candidate.method === "get"
     )
     .map(({ path, item, method, op, id, label }) => {
-      if (!["get", "post", "put", "patch", "delete"].includes(method))
+      if (!supportsOpenApiMethod(method))
         throw new Error(
           `${label}: only GET, POST, PUT, PATCH and DELETE operations are supported.`
         );

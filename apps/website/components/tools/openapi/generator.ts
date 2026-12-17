@@ -1,6 +1,7 @@
 import {
   buildOpenApiTools,
   inspectOpenApi,
+  supportsOpenApiMethod,
 } from "../../../../../packages/cli/src/utils/openapi";
 import { projectFiles } from "./project";
 
@@ -47,7 +48,14 @@ export function parseSpec(source: string) {
     throw new Error("Add an HTTP operation under paths.");
   if (spec.candidates.length > 500)
     throw new Error("Split the document into groups of up to 500 operations.");
-  return spec;
+  const candidates = spec.candidates.filter(({ method }) =>
+    supportsOpenApiMethod(method)
+  );
+  if (!candidates.length)
+    throw new Error(
+      "Add a GET, POST, PUT, PATCH or DELETE operation. HEAD, OPTIONS and TRACE cannot generate tools."
+    );
+  return { document: spec.document, candidates };
 }
 
 export function generate(

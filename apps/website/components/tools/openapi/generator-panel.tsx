@@ -15,15 +15,20 @@ const primary =
 const field =
   "w-full rounded-lg border border-[var(--site-rule)] bg-[var(--site-card)] p-3 font-mono text-xs leading-5";
 
-function readSpec(source: string) {
+type Choices = Map<string, { label: string; checked: boolean }>;
+
+function readSpec(source: string, previous: Choices = new Map()) {
   try {
     const spec = parseSpec(source);
-    const selected = spec.candidates
-      .filter(({ method }) => method === "get")
-      .map(({ id }) => id);
-    return { spec, selected, error: "" };
+    const choices: Choices = new Map();
+    for (const { id, label, method } of spec.candidates) {
+      const prior = previous.get(id);
+      const checked = prior?.label === label ? prior.checked : method === "get";
+      choices.set(id, { label, checked });
+    }
+    return { spec, choices, error: "" };
   } catch (error) {
-    return { spec: null, selected: [], error: message(error) };
+    return { spec: null, choices: previous, error: message(error) };
   }
 }
 
@@ -34,28 +39,39 @@ export function GeneratorPanel() {
   const [files, setFiles] = useState<ReturnType<typeof generate>>([]);
   const [error, setError] = useState("");
   const upload = useRef<HTMLInputElement>(null);
-  const { spec, selected } = input;
+  const { spec, choices } = input;
+  const selected = Array.from(choices)
+    .filter(([, choice]) => choice.checked)
+    .map(([id]) => id);
 
   function reset() {
     setFiles([]);
     setError("");
   }
 
-  function edit(value: string, failure?: string) {
+  function edit(value: string) {
     reset();
-    setAuthEnv(value === example ? "PET_API_AUTH" : "");
     setSource(value.length > maxBytes ? "" : value);
+    setInput(readSpec(value, value.trim() ? choices : undefined));
+  }
+
+  function replaceSpec(value: string, failure?: string) {
+    reset();
+    setAuthEnv("");
+    setSource(value);
     setInput(
-      failure ? { spec: null, selected: [], error: failure } : readSpec(value)
+      failure
+        ? { spec: null, choices: new Map(), error: failure }
+        : readSpec(value)
     );
   }
 
   async function loadFile(file: File) {
-    if (file.size > maxBytes) return edit("", sizeError);
+    if (file.size > maxBytes) return replaceSpec("", sizeError);
     try {
-      edit(await file.text());
+      replaceSpec(await file.text());
     } catch {
-      edit("", "Could not read that file. Paste its JSON instead.");
+      replaceSpec("", "Could not read that file. Paste its JSON instead.");
     }
   }
 
@@ -77,7 +93,13 @@ export function GeneratorPanel() {
           OpenAPI JSON
         </label>
         <div className="flex gap-2">
-          <button className={secondary} onClick={() => edit(example)}>
+          <button
+            className={secondary}
+            onClick={() => {
+              replaceSpec(example);
+              setAuthEnv("PET_API_AUTH");
+            }}
+          >
             Load sample
           </button>
           <input
@@ -119,7 +141,7 @@ export function GeneratorPanel() {
               selected
             </legend>
             <div className="max-h-72 overflow-auto divide-y divide-[var(--site-rule)] border-y border-[var(--site-rule)]">
-              {spec.candidates.map(({ op, method, path, id }) => (
+              {spec.candidates.map(({ op, method, path, id, label }) => (
                 <label
                   key={id}
                   className="flex cursor-pointer items-center gap-3 py-3 font-mono text-xs"
@@ -127,14 +149,15 @@ export function GeneratorPanel() {
                   <input
                     type="checkbox"
                     className="size-4 shrink-0 accent-[var(--site-ink)]"
-                    checked={selected.includes(id)}
+                    checked={choices.get(id)?.checked}
                     onChange={(event) => {
                       reset();
                       setInput({
                         ...input,
-                        selected: event.target.checked
-                          ? [...selected, id]
-                          : selected.filter((value) => value !== id),
+                        choices: new Map(choices).set(id, {
+                          label,
+                          checked: event.target.checked,
+                        }),
                       });
                     }}
                   />

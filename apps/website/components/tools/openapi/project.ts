@@ -1,4 +1,6 @@
 import type { OpenApiTool } from "../../../../../packages/cli/src/utils/openapi";
+import { version as xmcpVersion } from "../../../../../packages/xmcp/package.json";
+import { version as compilerVersion } from "../../../../../packages/compiler/package.json";
 import tsconfig from "../../../../../examples/openapi-import/tsconfig.json";
 
 const manifest = {
@@ -6,9 +8,9 @@ const manifest = {
   private: true,
   type: "module",
   scripts: { build: "xmcp build", start: "node dist/http.js" },
-  dependencies: { xmcp: "1.17.0", zod: "4.6.7" },
+  dependencies: { xmcp: xmcpVersion, zod: "4.6.7" },
   devDependencies: {
-    "@xmcp-dev/compiler": "1.17.0",
+    "@xmcp-dev/compiler": compilerVersion,
     "@types/node": "22.20.5",
     typescript: "5.9.3",
   },
