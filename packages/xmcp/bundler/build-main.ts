@@ -2,13 +2,14 @@
  * This script builds the compiler. It's not the compiler itself
  * */
 
-import path from "path";
 import { rspack, RspackOptions } from "@rspack/core";
+import chalk from "chalk";
+import { execSync } from "child_process";
+import fs from "fs-extra";
+import path from "path";
 import { TsCheckerRspackPlugin } from "ts-checker-rspack-plugin";
 import { fileURLToPath } from "url";
-import fs from "fs-extra";
-import { execSync } from "child_process";
-import chalk from "chalk";
+
 import { runCompiler } from "./compiler-manager";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -43,6 +44,10 @@ function getConfig() {
       node: {
         import: path.join(srcPath, "node.ts"),
         // Static CommonJS exports also support named imports in Node ESM.
+        library: { type: "commonjs-static" },
+      },
+      "request-context": {
+        import: path.join(srcPath, "request-context.ts"),
         library: { type: "commonjs-static" },
       },
       "host-bridge": path.join(srcPath, "host-bridge.ts"),

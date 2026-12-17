@@ -74,7 +74,9 @@ a database and mint a handle that holds only its key.
 
 ## Client identity on each request
 
-`describe-caller` reads `getRequestContext().clientInfo`. With the `_meta`
+`describe-caller` imports `getRequestContext` from `xmcp/request-context` to keep
+unrelated runtime exports out of the server bundle. It reads
+`getRequestContext().clientInfo`. With the `_meta`
 envelope above it returns `{"name":"stateless-example","version":"1.0.0"}`.
 Nothing is remembered between requests, so a request that omits its identity
 gets `null`.

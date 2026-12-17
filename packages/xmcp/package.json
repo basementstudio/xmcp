@@ -53,6 +53,10 @@
       "types": "./dist/node.d.ts",
       "node": "./dist/node.js"
     },
+    "./request-context": {
+      "types": "./dist/request-context.d.ts",
+      "default": "./dist/request-context.js"
+    },
     "./host-bridge": {
       "types": "./dist/host-bridge.d.ts",
       "import": "./dist/host-bridge.js",
@@ -86,6 +90,9 @@
     "*": {
       "node": [
         "dist/node.d.ts"
+      ],
+      "request-context": [
+        "dist/request-context.d.ts"
       ],
       "host-bridge": [
         "dist/host-bridge.d.ts"
