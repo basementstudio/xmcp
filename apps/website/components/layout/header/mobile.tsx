@@ -8,7 +8,12 @@ import {
   SheetClose,
 } from "@/components/ui/sheet";
 import { useState } from "react";
-import { Cross2Icon as X, HamburgerMenuIcon } from "@/components/ui/site-icons";
+import { GitHubLink } from "../github-link";
+import {
+  GitHubLogoIcon,
+  Cross2Icon as X,
+  HamburgerMenuIcon,
+} from "@/components/ui/site-icons";
 
 const MenuIcon = ({ isOpen }: { isOpen: boolean }) =>
   isOpen ? <X /> : <HamburgerMenuIcon />;
@@ -125,6 +130,14 @@ export const MobileMenu = () => {
               >
                 Changelog
               </AnimatedLink>
+              <GitHubLink
+                placement="mobile_nav"
+                className="flex items-center gap-2 text-white text-lg"
+                onClick={handleLinkClick}
+              >
+                <GitHubLogoIcon aria-hidden="true" className="size-5" />
+                Star on GitHub
+              </GitHubLink>
             </nav>
           </div>
         </SheetContent>

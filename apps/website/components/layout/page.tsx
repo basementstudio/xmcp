@@ -7,6 +7,7 @@ import { useTreeContext } from "fumadocs-ui/contexts/tree";
 import { usePathname } from "fumadocs-core/framework";
 import type * as PageTree from "fumadocs-core/page-tree";
 import { TableOfContents } from "./table-of-contents";
+import { trackGitHubClick } from "@/lib/analytics";
 import { NavigationLink } from "./navigation-link";
 
 export interface DocsPageProps {
@@ -37,9 +38,25 @@ export function DocsPage({ toc = [], pageActions, ...props }: DocsPageProps) {
   );
 }
 
-export function DocsBody(props: ComponentProps<"div">) {
+export function DocsBody({ onClick, ...props }: ComponentProps<"div">) {
+  const pathname = usePathname();
+
   return (
-    <div {...props} className={cn("prose prose-invert", props.className)}>
+    <div
+      {...props}
+      className={cn("prose prose-invert", props.className)}
+      onClick={(event) => {
+        if (
+          pathname === "/docs/getting-started/connecting" &&
+          event.target instanceof Element &&
+          event.target.closest("a")?.href ===
+            "https://github.com/basementstudio/xmcp"
+        ) {
+          trackGitHubClick("quickstart", "connecting");
+        }
+        onClick?.(event);
+      }}
+    >
       {props.children}
     </div>
   );

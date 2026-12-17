@@ -1,3 +1,4 @@
+import { GitHubLink } from "@/components/layout/github-link";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { TemplateItem } from "@/app/templates/utils/content";
@@ -23,14 +24,17 @@ export function TemplateDetailSidebar({
   return (
     <dl className="template-details">
       <InfoCard label="Repository">
-        <Link
+        <GitHubLink
+          placement="template_source"
+          slug={template.slug}
           href={template.repositoryUrl}
-          target="_blank"
-          rel="noopener noreferrer"
           className="text-brand-neutral-50 link-underline hover:text-brand-white"
         >
-          {repositoryLabel}
-        </Link>
+          {template.sourceRepo === "basementstudio/xmcp" &&
+          template.path.startsWith("examples/")
+            ? "View example on GitHub"
+            : repositoryLabel}
+        </GitHubLink>
       </InfoCard>
 
       {(template.demoUrl || template.websiteUrl) && (

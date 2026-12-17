@@ -1,4 +1,5 @@
 import { GitHubLogoIcon } from "@/components/ui/site-icons";
+import { GitHubLink } from "../github-link";
 import Link from "next/link";
 import { XmcpLogo } from "@/components/xmcp-logo";
 import { MobileMenu } from "./mobile";
@@ -39,6 +40,13 @@ export const Header = () => (
           <AnimatedLink href="/blog">Blog</AnimatedLink>
           <AnimatedLink href="/changelog">Changelog</AnimatedLink>
           <AnimatedLink href="/faq">FAQ</AnimatedLink>
+          <GitHubLink
+            placement="desktop_nav"
+            className="flex items-center gap-2"
+          >
+            <GitHubLogoIcon aria-hidden="true" className="size-4" />
+            Star on GitHub
+          </GitHubLink>
         </nav>
       </div>
       <div className="site-controls ml-auto xl:ml-0 flex items-center gap-2 md:gap-3">
@@ -50,23 +58,8 @@ export const Header = () => (
           <AskAIButton />
         </div>
         <ThemeToggle />
-        <GithubButton />
         <MobileMenu />
       </div>
     </div>
   </header>
 );
-
-const GithubButton = () => {
-  return (
-    <Link
-      href="https://github.com/basementstudio/xmcp"
-      className="site-github-link text-brand-white hover:text-brand-white/80 transition-colors hidden xl:block"
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label="GitHub"
-    >
-      <GitHubLogoIcon className="mx-auto" />
-    </Link>
-  );
-};
