@@ -24,7 +24,11 @@ export interface VerifyNanoPaymentOptions {
   amount: string;
   rpc: NanoRpc;
   usedBlocks: NanoPaymentStore;
-  /** Reject blocks the node first saw longer ago than this, when it reports a timestamp */
+  /**
+   * Reject blocks the node first saw longer ago than this. When set, a block
+   * the node reports no arrival time for (`local_timestamp` 0 or missing) is
+   * rejected too, since its age cannot be checked.
+   */
   maxPaymentAgeSeconds?: number;
   /**
    * When set, the block must carry the xno-binding v1 commitment to this
@@ -776,14 +780,23 @@ export async function verifyNanoPayment(
     };
   }
 
-  const timestamp = Number(block.local_timestamp);
-  if (
-    options.maxPaymentAgeSeconds !== undefined &&
-    Number.isFinite(timestamp) &&
-    timestamp > 0 &&
-    Date.now() / 1000 - timestamp > options.maxPaymentAgeSeconds
-  ) {
-    return { valid: false, error: "Nano payment is older than maxPaymentAge" };
+  if (options.maxPaymentAgeSeconds !== undefined) {
+    // A node reports 0, or nothing, for a block it has no arrival time for.
+    // Such a block could be any age, so it is refused rather than let through
+    // with the age check skipped.
+    const timestamp = Number(block.local_timestamp);
+    if (!Number.isFinite(timestamp) || timestamp <= 0) {
+      return {
+        valid: false,
+        error: "Nano node did not report when it saw the block",
+      };
+    }
+    if (Date.now() / 1000 - timestamp > options.maxPaymentAgeSeconds) {
+      return {
+        valid: false,
+        error: "Nano payment is older than maxPaymentAge",
+      };
+    }
   }
 
   // Checked again after the RPC round trips so concurrent requests cannot both claim the block
