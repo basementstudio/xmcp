@@ -1,0 +1,77 @@
+body .prose .compat-table tbody th {
+  padding: 11px 14px 11px 0;
+  border-bottom: 1px solid var(--site-rule);
+  color: var(--site-ink);
+  font-size: inherit;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  vertical-align: baseline;
+}
+body .prose .compat-overview :is(th, td) {
+  white-space: nowrap;
+}
+body .compat-scroll:focus-visible {
+  outline: 2px solid var(--site-ink);
+  outline-offset: 2px;
+}
+body .prose .compat-sources {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+body .prose .compat-sources li {
+  margin: 0 0 6px;
+  padding: 0;
+}
+body .prose .compat-sources li::before {
+  content: none;
+}
+body .compat-muted {
+  color: var(--site-muted);
+}
+body .compat-status[data-status="supported"],
+body .compat-status[data-status="partial"] {
+  color: var(--site-ink);
+}
+body .compat-status[data-status="unsupported"],
+body .compat-status[data-status="unknown"] {
+  color: var(--site-muted);
+}
+body .compat-verified {
+  color: var(--site-muted);
+}
+body .prose .compat-facts {
+  display: grid;
+  gap: 4px;
+  margin: 12px 0 0;
+}
+body .prose .compat-facts div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+body .prose .compat-facts dt {
+  color: var(--site-muted);
+}
+body .prose .compat-facts dd {
+  margin: 0;
+}
+@media (max-width: 640px) {
+  body .prose .compat-table tbody th {
+    display: block;
+    padding: 0 0 8px;
+    border: 0;
+  }
+  body .prose .compat-overview :is(th, td) {
+    white-space: normal;
+  }
+  body .prose .compat-overview tbody td {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  body .prose .compat-overview tbody td[data-head]::before {
+    margin-bottom: 0;
+  }
+}
