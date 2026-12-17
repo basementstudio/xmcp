@@ -11,7 +11,12 @@ const slugs = [
 ];
 
 export function getComparisons() {
-  return getGuidePosts()
-    .filter((post) => slugs.includes(post.slug))
-    .sort((a, b) => slugs.indexOf(a.slug) - slugs.indexOf(b.slug));
+  const posts = getGuidePosts();
+  return slugs.map((slug) => {
+    const guide = posts.find((post) => post.slug === slug);
+    if (!guide) {
+      throw new Error(`Missing or hidden comparison guide: ${slug}`);
+    }
+    return guide;
+  });
 }

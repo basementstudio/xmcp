@@ -1,4 +1,4 @@
-import { description, getComparisons, heading } from "../guides";
+import { description, getComparisons, heading } from "../compare/guides";
 import { SITE_URL } from "@/lib/base-url";
 import { estimateTokens } from "@/lib/estimate-tokens";
 

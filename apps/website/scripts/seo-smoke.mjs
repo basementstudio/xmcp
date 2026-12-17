@@ -34,6 +34,7 @@ for (const entry of xml.matchAll(/<url>(.*?)<\/url>/gs)) {
       "/",
       "/docs",
       "/guides",
+      "/compare",
       "/integrations",
       "/blog",
       "/templates",
@@ -191,6 +192,7 @@ for (const path of new Set(
 assert.deepEqual(broken, [], "broken internal links or breadcrumbs");
 for (const [path, target] of [
   ["/guides.md", "/guides"],
+  ["/compare.md", "/compare"],
   ["/integrations.md", "/integrations"],
   ...[...paths]
     .filter((path) => path.startsWith("/docs/integrations/"))
@@ -247,6 +249,7 @@ const fullText = await (await get("/llms-full.txt")).text();
 for (const path of paths) {
   if (
     path === "/guides" ||
+    path === "/compare" ||
     path === "/integrations" ||
     path.startsWith("/docs") ||
     path.startsWith("/blog/")

@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   description,
   alternates: {
     canonical: `${SITE_URL}/compare`,
-    types: { "text/markdown": `${SITE_URL}/compare/index.md` },
+    types: { "text/markdown": `${SITE_URL}/compare.md` },
   },
   openGraph: {
     title,

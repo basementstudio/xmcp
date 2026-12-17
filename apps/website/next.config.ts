@@ -112,6 +112,11 @@ const nextConfig: NextConfig = {
         { source: "/blog", has: acceptsMarkdown, destination: "/blog.md" },
         { source: "/guides", has: acceptsMarkdown, destination: "/guides.md" },
         {
+          source: "/compare",
+          has: acceptsMarkdown,
+          destination: "/compare.md",
+        },
+        {
           source: "/integrations",
           has: acceptsMarkdown,
           destination: "/integrations.md",

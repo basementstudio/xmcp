@@ -59,7 +59,7 @@ Start the app with `pnpm dev` and point your client at `http://localhost:3000/ap
 
 ### With xmcp
 
-Run `npx init-xmcp@latest` in the Next.js project. It creates `tools`, `prompts`, and `resources` folders and a route, and adds `xmcp dev` and `xmcp build` to your scripts. The route stays two lines no matter how many tools you add:
+If you already have an MCP route, follow [Switching an existing route](#switching-an-existing-route) to preserve it. For a new route, run `npx init-xmcp@latest` in the Next.js project. It creates `tools`, `prompts`, and `resources` folders and a route, and adds `xmcp dev` and `xmcp build` to your scripts. The route stays two lines no matter how many tools you add:
 
 ```typescript title="app/mcp/route.ts"
 import { xmcpHandler } from "@xmcp/adapter";
@@ -85,7 +85,9 @@ The compiler discovers the file and registers it. The trade-off is a build step:
 
 ## Switching an existing route
 
-The examples expose different URLs. To keep existing clients on `/api/mcp`, select `app/api/mcp` as the xmcp route directory in a clean branch after saving your registration code. Keep just one handler at that path. Run `pnpm build` and `pnpm start`, then check that `tools/list` includes `greet` and calling it with `{"name":"Ada"}` returns `Hello, Ada!`.
+To keep clients on `/api/mcp`, run `npx init-xmcp@1.17.0 --skip-route` in a clean branch. The flag leaves `app/api/mcp/route.ts` in place. Without it, selecting that directory can overwrite your handler.
+
+Move each registration into a tool file like `tools/greet.ts` above. In the existing route, replace the registration callback with `xmcpHandler` and port any [authentication checks](#authentication) before exposing the endpoint. Run `pnpm build` and `pnpm start`, then check that `tools/list` includes `greet` and calling it with `{"name":"Ada"}` returns `Hello, Ada!`.
 
 ## Authentication
 
