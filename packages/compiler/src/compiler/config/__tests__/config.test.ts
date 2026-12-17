@@ -91,7 +91,7 @@ describe("Config System - Zod Defaults", () => {
 
     if (httpConfig) {
       const corsConfig = getResolvedCorsConfig(httpConfig);
-      assert.equal(corsConfig.origin, "*");
+      assert.equal(corsConfig.origin, false);
       assert.deepEqual(corsConfig.methods, ["GET", "POST"]);
       assert.deepEqual(corsConfig.allowedHeaders, [
         "Content-Type",
@@ -311,7 +311,7 @@ describe("Config System - Injection Functions", () => {
       const variables = injectCorsVariables(httpConfig);
       assert.notEqual(variables.HTTP_CORS_CONFIG, undefined);
       const cors = JSON.parse(variables.HTTP_CORS_CONFIG);
-      assert.equal(cors.origin, "*");
+      assert.equal(cors.origin, false);
     }
   });
 

@@ -1,5 +1,6 @@
-import { Post, Get, Options, Req, Res, Header, Injectable } from "@nestjs/common";
+import { Post, Get, Options, Req, Res, Injectable } from "@nestjs/common";
 import { Request, Response } from "express";
+import { applyMcpCors } from "@/runtime/transports/http/cors";
 import { XmcpService } from "./xmcp.service";
 
 @Injectable()
@@ -12,7 +13,8 @@ export class XmcpController {
   }
 
   @Get()
-  handleGet(@Res() res: Response): void {
+  handleGet(@Req() req: Request, @Res() res: Response): void {
+    if (!applyMcpCors(res, HTTP_CORS_CONFIG, req.headers.origin)) return;
     res.status(200).json({
       jsonrpc: "2.0",
       error: {
@@ -24,11 +26,8 @@ export class XmcpController {
   }
 
   @Options()
-  @Header("Access-Control-Allow-Origin", "*")
-  @Header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-  @Header("Access-Control-Allow-Headers", "*")
-  @Header("Access-Control-Max-Age", "86400")
-  handleOptions(@Res() res: Response): void {
+  handleOptions(@Req() req: Request, @Res() res: Response): void {
+    if (!applyMcpCors(res, HTTP_CORS_CONFIG, req.headers.origin)) return;
     res.status(204).send();
   }
 }

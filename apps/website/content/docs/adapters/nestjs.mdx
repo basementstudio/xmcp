@@ -220,6 +220,8 @@ export default config;
 
 The NestJS adapter uses HTTP transport and integrates with NestJS's module system, allowing you to use the `xmcpService` in your custom controllers.
 
+In `xmcp.config.ts`, set [`http.cors.origin`](/docs/configuration/transports#cors) to the same origins your host allows and rebuild. By default, xmcp returns HTTP 403 for requests with an `Origin` header.
+
 ## NestJS Integration Features
 
 The adapter provides full NestJS integration with proper lifecycle management and error handling:

@@ -112,6 +112,8 @@ The variables above come from your application's credential verification. Reject
 
 Configure browser CORS and `OPTIONS` responses in SvelteKit server hooks or your endpoint, before invoking xmcp. Include the MCP headers required by your clients. Preserve the returned streaming response; do not parse and reserialize it. Avoid consuming the original request body before passing it to xmcp.
 
+In `xmcp.config.ts`, set [`http.cors.origin`](/docs/configuration/transports#cors) to the same origins your host allows and rebuild. By default, xmcp returns HTTP 403 for requests with an `Origin` header.
+
 ## Stateless request metadata
 
 Each request gets a fresh MCP server with isolated request context. Initialization does not create a persistent session. Repeat authentication and client metadata on each request: modern clients use protocol metadata, while older clients can send `x-mcp-client-name` and `x-mcp-client-version` headers.

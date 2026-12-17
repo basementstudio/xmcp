@@ -2,6 +2,8 @@ import { XmcpConfig } from "xmcp";
 
 const config: XmcpConfig = {
   http: {
+    cors: { origin: ["http://localhost:6274"] },
+    bodySizeLimit: 1024 * 1024,
     // This example uses a fixed component roster and does not need subscriptions.
     maxSubscriptions: 0,
   },

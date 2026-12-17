@@ -37,4 +37,6 @@ app.get("/mcp", xmcpHandler);
 app.post("/mcp", xmcpHandler);
 ```
 
+Handle browser preflight requests in Express. In `xmcp.config.ts`, set [`http.cors.origin`](/docs/configuration/transports#cors) to the same origins your host allows and rebuild. By default, xmcp returns HTTP 403 for requests with an `Origin` header.
+
 <Callout variant="info">`middleware.ts` is not supported in this mode.</Callout>

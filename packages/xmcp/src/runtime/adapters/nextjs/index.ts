@@ -5,6 +5,8 @@ import { createMcpHandler } from "@modelcontextprotocol/server";
 import { httpRequestContextProvider } from "@/runtime/contexts/http-request-context";
 import { setHttpRequestContext } from "@/runtime/contexts/http-request-context";
 import { withMcpSpans } from "@/runtime/otel";
+import { isWebOriginAllowed } from "@/runtime/transports/http/cors/origin";
+import { readMcpBody } from "@/runtime/transports/http/request-body";
 import { extractClientInfoFromMessages } from "@/runtime/utils/client-info";
 import {
   buildServerCard,
@@ -26,6 +28,9 @@ const mcpHandler = createMcpHandler(withMcpSpans(initializeMcpServer), {
  * Validates, parses, and routes to the MCP server.
  */
 export async function xmcpHandler(request: Request): Promise<Response> {
+  if (!isWebOriginAllowed(request)) {
+    return new Response(null, { status: 403 });
+  }
   const id = randomUUID();
   const requestHeaders = Object.fromEntries(request.headers.entries());
 
@@ -33,9 +38,10 @@ export async function xmcpHandler(request: Request): Promise<Response> {
     { id, headers: requestHeaders, clientInfo: undefined },
     async () => {
       try {
-        let parsedBody: unknown;
+        const body = await readMcpBody(request);
+        if (body instanceof Response) return body;
+        const { parsedBody } = body;
         if (request.method === "POST") {
-          parsedBody = await request.json().catch(() => undefined);
           setHttpRequestContext({
             clientInfo: extractClientInfoFromMessages(parsedBody),
           });

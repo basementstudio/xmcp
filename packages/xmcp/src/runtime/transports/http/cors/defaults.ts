@@ -1,7 +1,7 @@
 import { CLIENT_INFO_HEADER_NAMES } from "@/types/client-info";
 
 export const DEFAULT_CORS_CONFIG = {
-  origin: "*",
+  origin: false,
   methods: ["GET", "POST"],
   allowedHeaders: [
     "Content-Type",

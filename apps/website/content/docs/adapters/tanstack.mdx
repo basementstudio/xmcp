@@ -153,6 +153,8 @@ return xmcpHandler(request, {
 
 Configure browser CORS and `OPTIONS` handling on the TanStack route. The adapter handles the MCP request and leaves application HTTP middleware to TanStack. Existing xmcp MCP middleware remains available for tool-level behavior.
 
+In `xmcp.config.ts`, set [`http.cors.origin`](/docs/configuration/transports#cors) to the same origins your host allows and rebuild. By default, xmcp returns HTTP 403 for requests with an `Origin` header.
+
 ## Stateless requests
 
 Each request gets a fresh MCP server. Initialization does not establish a server-side session, and subsequent calls must include their own authentication and client metadata. Modern clients send metadata in the protocol request envelope; older clients can repeat `x-mcp-client-name` and `x-mcp-client-version` headers on each call.

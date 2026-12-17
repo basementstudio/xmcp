@@ -33,7 +33,7 @@ const config: XmcpConfig = {
 export default config;
 ```
 
-These are the default values. Override only what you need to customize.
+These are the default values. Set `bodySizeLimit` to the smallest positive whole number of bytes your largest request needs. The standalone server, Vercel, Cloudflare, Next.js and Fetch adapters enforce the limit when reading JSON. For Express, Fastify and NestJS, configure the host body parser too, since it reads requests before xmcp. Set request deadlines and per-client rate and concurrency limits at your gateway.
 
 ### Subscription streams
 
@@ -80,13 +80,13 @@ sets the limit to `0` and includes a runnable request demonstrating the refusal.
 
 ### CORS
 
-CORS (Cross-Origin Resource Sharing) middleware that can be configured to control cross-origin requests.
+By default, xmcp accepts MCP requests without an `Origin` header and returns HTTP 403 when one is present. To use a browser client, including a same-origin app or a local inspector, list its exact origin (scheme, hostname and non-default port, without a trailing slash). Rebuild and restart after changing the configuration.
 
 ```typescript title="xmcp.config.ts"
 const config: XmcpConfig = {
   http: {
     cors: {
-      origin: "*",
+      origin: ["https://app.example.com", "http://localhost:6274"],
       methods: ["GET", "POST"],
       allowedHeaders: [
         "Content-Type",
@@ -111,7 +111,9 @@ const config: XmcpConfig = {
 export default config;
 ```
 
-`origin` accepts `"*"`, a single origin, `true` to reflect the request origin, `false` to omit the header, or an array of allowed origins. With an array, only a request origin in the list is returned in `Access-Control-Allow-Origin`, and an empty array allows none.
+`http.cors.origin` controls which origins may reach the MCP handler across HTTP adapters. Use a string or an array for exact matches. The default `false` and an empty array reject every request carrying an origin. Browser extensions and webviews can use an exact entry such as `chrome-extension://your-extension-id` or `tauri://localhost`. Replace the placeholder with your extension ID. Malformed origins and the literal `null` are rejected.
+
+For a deliberately public endpoint, `"*"` allows any valid HTTP(S) origin and `true` reflects it. Avoid both with credentials. When your host handles preflight or sets response headers, configure it with the same allowlist. Clients can omit `Origin`, so [authenticate](/docs/guides/authentication) each request to protected servers.
 
 ## STDIO transport
 
