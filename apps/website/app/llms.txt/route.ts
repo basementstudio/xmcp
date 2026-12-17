@@ -115,6 +115,7 @@ export async function GET() {
   scanned.push(
     [
       "- [MCP guides](/guides): tutorials, comparisons, and troubleshooting",
+      "- [Compare MCP server frameworks](/compare): TypeScript frameworks, FastMCP migration, and Python vs TypeScript",
       "- [Integrations](/integrations): service connections, authentication, and payments",
       "- [Changelog](/changelog): stable xmcp releases and release notes",
       "- [Showcase](/showcase): community MCP servers built with xmcp",
