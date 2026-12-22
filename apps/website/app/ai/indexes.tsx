@@ -8,7 +8,7 @@ import { formatReleaseDate, getReleases, releaseAnchor } from "@/lib/releases";
 import { getGuidePosts, getListedBlogPosts } from "@/utils/blog";
 import { getShowcaseItems } from "@/utils/content";
 import { getComparisons, heading } from "@/app/compare/guides";
-import { getTemplates } from "@/app/templates/utils/content";
+import { getTemplates, type TemplateItem } from "@/app/templates/utils/content";
 import { collectUniqueCategories } from "@/app/templates/utils/categories";
 import { slugifyCategory } from "@/app/templates/utils/slug";
 import { ContentLink } from "./content";
@@ -113,11 +113,11 @@ function Posts({ posts }: { posts: ReturnType<typeof getGuidePosts> }) {
   );
 }
 
-export function Templates({ category }: { category?: string }) {
-  const templates = getTemplates();
+export function Templates({ filtered }: { filtered?: TemplateItem[] }) {
+  const templates = filtered ?? getTemplates();
   return (
     <>
-      {!category && (
+      {!filtered && (
         <p className="flex flex-wrap gap-x-4 gap-y-1">
           {collectUniqueCategories(templates).map((label) => (
             <ContentLink
@@ -130,21 +130,14 @@ export function Templates({ category }: { category?: string }) {
         </p>
       )}
       <ul>
-        {templates
-          .filter(
-            (item) =>
-              !category ||
-              slugifyCategory(item.primaryFilterTag ?? item.category ?? "") ===
-                slugifyCategory(category)
-          )
-          .map((item) => (
-            <li key={item.slug}>
-              <ContentLink href={`/templates/${item.slug}`}>
-                {item.name}
-              </ContentLink>
-              <p>{item.description}</p>
-            </li>
-          ))}
+        {templates.map((item) => (
+          <li key={item.slug}>
+            <ContentLink href={`/templates/${item.slug}`}>
+              {item.name}
+            </ContentLink>
+            <p>{item.description}</p>
+          </li>
+        ))}
       </ul>
     </>
   );

@@ -168,6 +168,13 @@ for (const path of paths) {
     /noindex/,
     mirror
   );
+  assert.deepEqual(
+    machineTags
+      .filter((tag) => tag.name === "theme-color")
+      .map((tag) => tag.content),
+    ["#050505"],
+    mirror
+  );
   assert(machine.includes(`href="${path}">Human</a>`), mirror);
   assert(
     machine.includes("<article>") && !machine.includes("data-persistent-hero"),
@@ -218,7 +225,11 @@ for (const path of paths) {
     ].map((match) => match[1]);
     const cards = links.filter((link) => /^\/templates\/[^/]+$/.test(link));
     assert(cards.length, path);
+    const machineCards = [
+      ...machine.matchAll(/<a\s[^>]*href="\/ai(\/templates\/[^/"]+)"/g),
+    ].map((match) => match[1]);
     assert.deepEqual(new Set(listed), new Set(cards), path);
+    assert.deepEqual(new Set(machineCards), new Set(cards), mirror);
   }
   if (path === "/telemetry") {
     assert(markdown.includes("npx xmcp telemetry disable"), path);
@@ -326,7 +337,13 @@ assert.equal(
   (await get("/templates/category/unknown-seo-check.md")).status,
   404
 );
-assert.equal((await get("/this-page-does-not-exist-seo-check")).status, 404);
+const missing = await get("/this-page-does-not-exist-seo-check");
+assert.equal(missing.status, 404);
+const notFoundHtml = await missing.text();
+assert.match(notFoundHtml, /<header\b/);
+assert.match(notFoundHtml, /<footer\b/);
+assert.match(notFoundHtml, /aria-label="Site mode"/);
+assert.match(notFoundHtml, /id="not-found-title"/);
 assert.equal(
   (await get("/docs/this-page-does-not-exist-seo-check")).status,
   404

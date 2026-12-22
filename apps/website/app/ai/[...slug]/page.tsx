@@ -2,7 +2,10 @@ import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { TemplateReadmeContent } from "@/components/templates/detail/readme-content";
-import { collectUniqueCategories } from "@/app/templates/utils/categories";
+import {
+  collectUniqueCategories,
+  resolveCategory,
+} from "@/app/templates/utils/categories";
 import {
   getTemplateBySlug,
   getTemplateReadme,
@@ -73,14 +76,12 @@ const getDocument = cache((path: string) => {
     };
   }
   if (section === "templates" && slug.length === 2 && slug[0] === "category") {
-    const category = collectUniqueCategories(getTemplates()).find(
-      (label) => slugifyCategory(label) === slug[1]
-    );
-    if (category)
-      return {
-        title: `${humanizeMetadataName(category)} templates`,
-        content: <Templates category={category} />,
-      };
+    const { match, filtered } = resolveCategory(getTemplates(), slug[1]);
+    if (!match) notFound();
+    return {
+      title: `${humanizeMetadataName(match)} templates`,
+      content: <Templates filtered={filtered} />,
+    };
   }
   notFound();
 });

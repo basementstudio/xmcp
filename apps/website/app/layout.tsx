@@ -1,6 +1,6 @@
 import { DEFAULT_OG_IMAGE, DEFAULT_TWITTER_IMAGE } from "@/lib/social-image";
 import "./globals.css";
-import { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, EB_Garamond } from "next/font/google";
 import localFont from "next/font/local";
 import { SITE_URL } from "@/lib/base-url";
@@ -87,6 +87,13 @@ export const metadata: Metadata = {
   // homepage. Every indexable page sets its own canonical.
 };
 
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#fdfdfc" },
+    { media: "(prefers-color-scheme: dark)", color: "#000000" },
+  ],
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -95,18 +102,6 @@ export default function RootLayout({
   // RootProvider's next-themes script sets theme attributes before hydration.
   return (
     <html lang="en" suppressHydrationWarning>
-      <head>
-        <meta
-          name="theme-color"
-          content="#fdfdfc"
-          media="(prefers-color-scheme: light)"
-        />
-        <meta
-          name="theme-color"
-          content="#000000"
-          media="(prefers-color-scheme: dark)"
-        />
-      </head>
       <body
         className={`${siteSans.variable} ${siteDisplay.variable} ${siteSerif.variable} ${geistMono.variable} antialiased min-h-[100dvh] flex flex-col`}
       >
