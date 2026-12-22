@@ -1,4 +1,5 @@
-import { getRequestContext, type ToolMetadata } from "xmcp";
+import type { ToolMetadata } from "xmcp";
+import { getRequestContext } from "xmcp/request-context";
 
 export const metadata: ToolMetadata = {
   name: "describe-caller",
