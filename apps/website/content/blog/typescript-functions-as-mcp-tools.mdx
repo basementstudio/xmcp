@@ -3,12 +3,13 @@ title: "From TypeScript functions to MCP tools"
 description: "Turn typed TypeScript functions into MCP tools with xmcp's experimental schema inference from types and JSDoc."
 summary: "An existing function, a one-line export, and runtime validation generated from the types you already maintain."
 category: "guides"
+lastModified: "2026-12-22"
 topic: "building"
 date: "2026-10-14"
 textureImage: "/textures/text5.png"
 ---
 
-You already have a TypeScript function that does the work. To expose it as an MCP tool, you also need to describe its inputs to the client and validate the values that arrive at runtime.
+How can Claude call an existing TypeScript function without you writing a JSON schema by hand? Export the function from a tool file and let xmcp infer its inputs at build time.
 
 With experimental schema inference, xmcp can generate that input schema from your function's types and JSDoc. The function stays ordinary TypeScript; a file in `src/tools` makes it available through MCP.
 
@@ -113,6 +114,22 @@ pnpm --filter inferred-tool-schemas start
 ```
 
 Connect an MCP client to `http://127.0.0.1:3001/mcp`, then call `greet` with the inputs above. The same example includes `validate-email` and a `book` tool with numeric bounds, string patterns, and format validation.
+
+## Test the function with Claude Code
+
+With the HTTP server running, register it from a second terminal in your project:
+
+```bash
+claude mcp add --transport http greetings http://127.0.0.1:3001/mcp
+```
+
+Open Claude Code in that project and ask it to use the `greet` tool to greet Ada in Spanish. Check that the call sends `{"name":"Ada","language":"es"}` and returns `Hola, Ada!`.
+
+To verify the same handler directly from the example directory, run the compiled STDIO server through the xmcp CLI:
+
+```bash
+npx @xmcp-dev/cli@0.3.0 call greet --arg name=Ada --arg language=es --stdio node dist/stdio.js
+```
 
 For development, stop the production server and run:
 

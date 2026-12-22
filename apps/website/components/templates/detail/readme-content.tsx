@@ -1,3 +1,6 @@
+import { headingComponents } from "@/components/markdown/headings";
+import type { MDXComponents } from "mdx/types";
+import { slugifyCategory } from "@/app/templates/utils/slug";
 import { MDXRemote } from "next-mdx-remote/rsc";
 import { Children, type ComponentProps, type ReactElement } from "react";
 import { highlight } from "fumadocs-core/highlight";
@@ -5,23 +8,6 @@ import type { BundledLanguage } from "shiki";
 import { getMDXComponents } from "@/components/mdx-components";
 import { ArticleCodeBlock } from "@/components/codeblock";
 import { xmcpAyuDarkTheme, xmcpLightTheme } from "@/lib/shiki-theme";
-
-const BROKEN_INTERNAL_LINK_RE = /\/docs\/integrations\/chatgpt\b/;
-
-function stripBrokenInternalLinks(source: string): string {
-  // Replace markdown links pointing at the removed /docs/integrations/chatgpt
-  // route with their link text so they stop generating 404 hits. Matches both
-  // inline links [text](url) and reference-style [text]: url.
-  const inlineReplaced = source.replace(
-    /\[([^\]]+)\]\(([^)]+)\)/g,
-    (match, text: string, url: string) =>
-      BROKEN_INTERNAL_LINK_RE.test(url) ? text : match
-  );
-  return inlineReplaced.replace(
-    /^\s{0,3}\[([^\]]+)\]:\s+(.+)$/gm,
-    (match, _, url: string) => (BROKEN_INTERNAL_LINK_RE.test(url) ? "" : match)
-  );
-}
 
 async function renderHighlightedCodeBlock(code: string, lang: string) {
   try {
@@ -89,16 +75,44 @@ function ReadmeImg(props: ComponentProps<"img">) {
   );
 }
 
-export function TemplateReadmeContent({ source }: { source: string }) {
-  return (
-    <div className="prose prose-invert max-w-none">
-      <MDXRemote
-        source={stripBrokenInternalLinks(source)}
-        components={getMDXComponents({
-          pre: ReadmePre,
-          img: ReadmeImg as never,
-        })}
-      />
-    </div>
+export function TemplateReadmeContent({
+  source,
+  components,
+}: {
+  source: string;
+  components?: MDXComponents;
+}) {
+  const renderers =
+    components ??
+    getMDXComponents({
+      pre: ReadmePre,
+      img: ReadmeImg as never,
+    });
+  // Unlike compiled docs, remote READMEs don't get heading IDs automatically.
+  // Keep walkthrough links such as #run-locally working in both views.
+  const Heading = components ? "h2" : headingComponents.h2;
+  const body = (
+    <MDXRemote
+      source={source}
+      components={{
+        ...renderers,
+        h2: ({ children }) => (
+          <Heading
+            id={
+              typeof children === "string"
+                ? slugifyCategory(children)
+                : undefined
+            }
+          >
+            {children}
+          </Heading>
+        ),
+      }}
+    />
+  );
+  return components ? (
+    body
+  ) : (
+    <div className="prose prose-invert max-w-none">{body}</div>
   );
 }

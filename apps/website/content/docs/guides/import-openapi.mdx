@@ -1,28 +1,51 @@
 ---
-title: "Import an OpenAPI API"
-metadataTitle: "Import OpenAPI | xmcp Documentation"
+title: "OpenAPI to MCP"
+displayTitle: "Turn an OpenAPI spec into MCP tools"
+metadataTitle: "Turn an OpenAPI spec into MCP tools with TypeScript | xmcp"
 publishedAt: "2026-10-08"
-lastModified: "2026-12-17"
-summary: "Generate xmcp tools from an OpenAPI 3.0 or 3.1 JSON document."
-description: "Generate GET tools by default and select write operations with JSON bodies, headers, and runtime credentials using @xmcp-dev/cli 0.3.0."
+lastModified: "2026-12-22"
+summary: "Generate TypeScript MCP tools from an OpenAPI 3.0 or 3.1 JSON file, test a REST API lookup locally and connect Claude Code."
+description: "Let Claude call your existing REST API with TypeScript tools generated from an OpenAPI 3.0 or 3.1 JSON file."
 ---
 
-Save the [pet API specification](https://github.com/basementstudio/xmcp/blob/main/examples/openapi-import/openapi.json)
-as `openapi.json` in the root of an xmcp project. Run the published CLI in a
-project without an existing `get-pet` tool:
+The xmcp CLI imports GET operations by default. Use `--operations` to expose just the lookup you need. Write operations require explicit selection.
+
+## How can Claude look up a record in my REST API?
+
+Start with a [new HTTP project](/docs/getting-started/installation) using the default tools directory. Save the [pet API specification](https://github.com/basementstudio/xmcp/blob/main/examples/openapi-import/openapi.json) as `openapi.json` and the [local example API](https://github.com/basementstudio/xmcp/blob/main/examples/openapi-import/api.mjs) as `api.mjs` in the project root.
+
+Generate one tool and start the local REST API:
 
 ```sh
-npx @xmcp-dev/cli@0.3.0 import-openapi ./openapi.json
+npx @xmcp-dev/cli@0.3.0 import-openapi ./openapi.json --operations get-pet
+node api.mjs
 ```
 
-This creates `src/tools/get-pet.ts` with a required `id`, an optional `verbose`
-flag, and a `fetch` handler. The sample also defines `update-pet` (PUT), which
-the importer skips by default. To include it, [select the write operation](#import-write-operations)
-with `--operations`.
+Review `src/tools/get-pet.ts`. It exports a Zod schema, metadata and a `fetch` handler for `GET /pets/{id}`. The pet ID is a string and `verbose` is an optional boolean. The example API listens on port 3002. The public lookup needs no credentials.
 
-Review the generated file and build your project as usual. Each tool exports a
-Zod schema, metadata, and a handler. No importer runtime or wrapper is needed.
-The importer refuses to replace existing `.ts` or `.tsx` tools by default.
+In another terminal, build and start the MCP server from the project root:
+
+```sh
+npm run build
+npm start
+```
+
+In a third terminal, list the tools and call `get-pet`:
+
+```sh
+npx @xmcp-dev/cli@0.3.0 list http://127.0.0.1:3001/mcp
+printf '%s' '{"id":"42","verbose":true}' | npx @xmcp-dev/cli@0.3.0 call http://127.0.0.1:3001/mcp get-pet --stdin
+```
+
+The result contains the response text `{"id":"42","name":"Mochi","species":"cat"}`. To try it from Claude Code, register the local MCP endpoint:
+
+```sh
+claude mcp add --transport http pets http://127.0.0.1:3001/mcp
+```
+
+Open Claude Code in that project and ask it to use `get-pet` to look up pet 42 with verbose details. Check that it reports Mochi’s species. For other clients, see [Connecting to your server](/docs/getting-started/connecting).
+
+The importer skips the example’s `update-pet` operation unless you [select the write operation](#import-write-operations). It refuses to replace existing `.ts` or `.tsx` tools by default.
 
 ## Select operations and the API URL
 

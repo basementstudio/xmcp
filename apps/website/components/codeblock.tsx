@@ -1,7 +1,5 @@
 "use client";
 import {
-  Children,
-  isValidElement,
   type ComponentProps,
   createContext,
   type HTMLAttributes,
@@ -11,6 +9,7 @@ import {
   useLayoutEffect,
   useRef,
 } from "react";
+import { readCode } from "@/lib/read-code";
 import { CodeIcon } from "@/components/ui/site-icons";
 import { describeCode } from "@/lib/code-language";
 import { cn } from "@/lib/cn";
@@ -78,29 +77,6 @@ export function Pre(props: ComponentProps<"pre">) {
       {props.children}
     </pre>
   );
-}
-
-function readCode(nodes: ReactNode): { source: string; language?: string } {
-  let source = "";
-  let language: string | undefined;
-  Children.forEach(nodes, (node) => {
-    if (typeof node === "string" || typeof node === "number") source += node;
-    else if (
-      isValidElement<{
-        children?: ReactNode;
-        className?: string;
-        "data-language"?: string;
-      }>(node)
-    ) {
-      const nested = readCode(node.props.children);
-      source += nested.source;
-      language ??=
-        node.props["data-language"] ??
-        node.props.className?.match(/(?:^|\s)language-([\w-]+)/)?.[1] ??
-        nested.language;
-    }
-  });
-  return { source, language };
 }
 
 export function CodeBlock({

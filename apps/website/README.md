@@ -14,6 +14,56 @@ editing any of these files goes through a pull request and deployment.
 No CMS account or token is needed. Templates continue to use the
 [`xmcp-dev/templates`](https://github.com/xmcp-dev/templates) repository.
 
+## Human and Machine views
+
+The switch at the bottom of the page opens the same content in the other
+view. Try [Installation](http://localhost:3000/docs/getting-started/installation)
+and [its Machine view](http://localhost:3000/ai/docs/getting-started/installation).
+The homepage maps to [/ai/home](http://localhost:3000/ai/home), which also
+serves as the fallback for the interactive terminal.
+
+The human layout in `app/(site)` owns the interactive site and analytics.
+The `app/ai` layout renders a text-first HTML version from the same content.
+Machine view uses the [Noted Charcoal palette](https://noted.computer/assets/themes.css)
+and [terminal typography](https://noted.computer/assets/site.css). Its theme is
+independent of the Human view. The bundled [JetBrains Mono](https://www.jetbrains.com/lp/mono/)
+fonts are licensed under the [SIL Open Font License](app/fonts/jetbrains-mono/OFL.txt).
+Keep new MDX components readable without JavaScript in `app/ai/content.tsx`.
+The original pages remain canonical. Every page in the sitemap must serve
+the same Markdown at its `.md` URL and when requested with
+`Accept: text/markdown`. Use `/index.md` for the homepage. For example,
+`/templates/category/http.md` lists the templates shown at
+`/templates/category/http`. The SEO crawl checks both formats and the
+Markdown links in Human and Machine views.
+
+## Search and AI discovery
+
+Keep the introduction in `content/docs/index.mdx` current. Its description
+also appears in `/index.md` and `/llms.txt`. The FAQ in `content/faq.ts`
+supplies the page, its Markdown mirror and structured answers. Preserve
+fragment IDs with aliases when combining questions.
+
+When adding an interactive MDX component, give it a Markdown representation
+in `lib/component-markdown.ts` as well as a Machine view. The Fumadocs
+serializer processes component nodes during compilation and leaves fenced
+code examples intact. Use literal labels and commands in terminal tabs.
+The resulting Markdown feeds individual pages, `/llms-full.txt`, section
+downloads and the docs MCP server.
+
+After building, start the site with `pnpm --filter website start -p 3100`.
+Run these checks in a second terminal from the repository root.
+
+```sh
+pnpm --filter website test:seo
+pnpm --filter website test:seo:smoke
+curl -fsS -H 'Accept: text/markdown' http://localhost:3100/docs/getting-started/installation
+npx @xmcp-dev/cli@0.3.0 call http://localhost:3100/mcp get-page --arg id=getting-started/installation
+```
+
+Both responses should contain separate package-manager commands. The
+[OpenAPI walkthrough](http://localhost:3100/docs/guides/import-openapi)
+uses the runnable [pet API example](../../examples/openapi-import).
+
 ## IndexNow
 
 The `IndexNow` GitHub Actions workflow notifies participating search engines after
@@ -253,8 +303,9 @@ desktop row starts downloading before layout. Remaining listing cards and the
 homepage blog strip stay lazy. This preserves AVIF/WebP delivery and quality
 while avoiding empty image slots during loading.
 
-Template listings likewise load their first three previews eagerly, including
-after pagination or filtering; lower cards and related templates remain lazy.
+Template listings render every card in the initial HTML, including on category
+pages. The first three previews load eagerly. Lower cards and related templates
+remain lazy.
 Cards and detail pages frame monochrome provider artwork on a theme-aware
 surface. Detail pages preload only the principal preview.
 Local SVG provider artwork stays vector-based and does not need a blur preview;

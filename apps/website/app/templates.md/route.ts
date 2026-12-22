@@ -1,43 +1,30 @@
-import { getTemplates } from "../templates/utils/content";
-import { estimateTokens } from "../../lib/estimate-tokens";
-import { SITE_URL } from "../../lib/base-url";
+import { collectUniqueCategories } from "@/app/templates/utils/categories";
+import { getTemplates } from "@/app/templates/utils/content";
+import { templateListMarkdown } from "@/app/templates/utils/markdown";
+import { slugifyCategory } from "@/app/templates/utils/slug";
+import { SITE_URL } from "@/lib/base-url";
+import { markdownResponse } from "@/lib/markdown-response";
 
 export const revalidate = false;
 
-export async function GET() {
+export function GET() {
+  const templates = getTemplates();
+  const categories = collectUniqueCategories(templates);
   const lines = [
     "# xmcp Templates",
     "> Production-ready MCP server templates built with xmcp — authentication, transports, monetization, and integrations you can fork and deploy.",
   ];
-
-  const templates = getTemplates();
-  if (templates.length > 0) {
-    // Like /blog.md, entries link to the .md twins; /llms.txt keeps linking
-    // the canonical HTML URLs.
-    const entries = templates.map((template) => {
-      const parts = [
-        `- [${template.name}](${SITE_URL}/templates/${template.slug}.md)`,
-      ];
-      if (template.category) parts.push(`(${template.category})`);
-      if (template.description) parts.push(`— ${template.description}`);
-      parts.push(`— [source](${template.repositoryUrl})`);
-      return parts.join(" ");
-    });
-    lines.push(entries.join("\n"));
+  if (categories.length) {
+    lines.push(
+      "## Categories",
+      categories
+        .map(
+          (label) =>
+            `- [${label}](${SITE_URL}/templates/category/${slugifyCategory(label)}.md)`
+        )
+        .join("\n")
+    );
   }
-
-  const text = lines.join("\n\n");
-
-  return new Response(text, {
-    headers: {
-      "Content-Type": "text/markdown; charset=utf-8",
-      // This route is the markdown half of Accept-based content negotiation,
-      // so caches must key on Accept to avoid mixing it with the HTML page.
-      Vary: "Accept",
-      "X-Content-Type-Options": "nosniff",
-      // The HTML index stays the sole indexable URL.
-      Link: `<${SITE_URL}/templates>; rel="canonical"`,
-      "x-markdown-tokens": String(estimateTokens(text)),
-    },
-  });
+  lines.push("## All templates", templateListMarkdown(templates));
+  return markdownResponse("/templates", lines.join("\n\n"));
 }

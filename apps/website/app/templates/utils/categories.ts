@@ -1,5 +1,6 @@
 import type { TemplateItem } from "./content";
 import { isTypeLabel } from "./detail";
+import { slugifyCategory } from "./slug";
 
 export function collectUniqueCategories(templates: TemplateItem[]): string[] {
   const seen = new Map<string, string>();
@@ -14,4 +15,16 @@ export function collectUniqueCategories(templates: TemplateItem[]): string[] {
     }
   }
   return Array.from(seen.values()).sort((a, b) => a.localeCompare(b));
+}
+
+export function resolveCategory(templates: TemplateItem[], slug: string) {
+  const categories = collectUniqueCategories(templates);
+  const match = categories.find(
+    (category) => slugifyCategory(category) === slug
+  );
+  const filtered = templates.filter((template) => {
+    const label = template.primaryFilterTag ?? template.category;
+    return label ? slugifyCategory(label) === slug : false;
+  });
+  return { categories, match, filtered };
 }

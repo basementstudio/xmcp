@@ -40,7 +40,7 @@ export function BlogPage({
 }: BlogPageProps) {
   return (
     <AnchorProvider toc={toc}>
-      <article className="site-article">
+      <article id="main-content" tabIndex={-1} className="site-article">
         <div className="site-article-content">
           <Link href="/blog" className="site-back-link">
             <ArrowLeftIcon className="inline-block align-middle" /> Back to blog

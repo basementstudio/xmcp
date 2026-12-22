@@ -30,6 +30,7 @@ export interface BreadcrumbItem {
 export interface FaqItem {
   /** Stable anchor id on /faq, also used as the Question `@id` fragment. */
   readonly slug: string;
+  readonly aliases?: readonly string[];
   readonly question: string;
   readonly answer: string;
 }

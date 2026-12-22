@@ -289,18 +289,12 @@ export async function GET(
           display: "flex",
           position: "relative",
           backgroundColor: palette.background,
+          backgroundImage: figure ? `url(${figure})` : undefined,
+          backgroundSize: "100% 100%",
+          backgroundRepeat: "no-repeat",
           fontFamily: "Geist",
         }}
       >
-        {figure && (
-          <img
-            src={figure}
-            alt=""
-            width={OG_WIDTH}
-            height={OG_HEIGHT}
-            style={{ position: "absolute", top: 0, left: 0 }}
-          />
-        )}
         <div
           style={{
             position: "absolute",

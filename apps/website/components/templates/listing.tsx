@@ -1,15 +1,10 @@
-"use client";
-
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
 import type { TemplateItem } from "@/app/templates/utils/content";
 import { slugifyCategory } from "@/app/templates/utils/slug";
 import { formatTag, tagClassName } from "@/components/ui/tag";
 import { cn } from "@/utils/cn";
 import type { CategoryCopy } from "@/app/templates/utils/category-copy";
 import { TemplateCard } from "./card";
-
-const ITEMS_PER_PAGE = 12;
 
 interface TemplatesListingProps {
   templates: TemplateItem[];
@@ -24,31 +19,8 @@ export function TemplatesListing({
   currentCategory,
   introduction,
 }: TemplatesListingProps) {
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-
-  const pageParam = Number(searchParams.get("page"));
-  const currentPage =
-    Number.isFinite(pageParam) && pageParam >= 1 ? pageParam : 1;
-
-  const totalPages = Math.max(1, Math.ceil(templates.length / ITEMS_PER_PAGE));
-  const effectivePage = Math.min(currentPage, totalPages);
-  const pageItems = templates.slice(
-    (effectivePage - 1) * ITEMS_PER_PAGE,
-    effectivePage * ITEMS_PER_PAGE
-  );
-
-  const pageStart = templates.length
-    ? (effectivePage - 1) * ITEMS_PER_PAGE + 1
-    : 0;
-  const pageEnd = templates.length
-    ? Math.min(effectivePage * ITEMS_PER_PAGE, templates.length)
-    : 0;
-
   const chipHref = (category: string) =>
     `/templates/category/${slugifyCategory(category)}`;
-  const pageHref = (target: number) =>
-    target <= 1 ? pathname : `${pathname}?page=${target}`;
 
   return (
     <div className="site-listing">
@@ -126,7 +98,7 @@ export function TemplatesListing({
         <div className="min-h-[60vh] flex flex-col gap-6">
           <section className="site-card-grid">
             {templates.length > 0 ? (
-              pageItems.map((item, index) => (
+              templates.map((item, index) => (
                 <TemplateCard
                   key={item.slug}
                   {...item}
@@ -141,49 +113,6 @@ export function TemplatesListing({
               </div>
             )}
           </section>
-
-          {templates.length > ITEMS_PER_PAGE && (
-            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4">
-              <div className="justify-self-start">
-                {effectivePage > 1 ? (
-                  <Link
-                    href={pageHref(effectivePage - 1)}
-                    aria-label="Go to previous page"
-                    scroll={false}
-                    className="px-3 py-1.5 text-xs uppercase tracking-wide rounded-md border border-dashed transition-colors duration-200 border-brand-neutral-300 text-brand-neutral-100 hover:text-brand-white hover:border-solid hover:border-brand-neutral-300 hover:bg-brand-neutral-600"
-                  >
-                    Previous
-                  </Link>
-                ) : null}
-              </div>
-
-              <p
-                aria-live="polite"
-                className="text-xs text-brand-neutral-200 uppercase tracking-wide text-center"
-              >
-                <span className="block md:inline">
-                  Page {effectivePage} of {totalPages}
-                </span>
-                <span className="hidden md:inline"> • </span>
-                <span className="block md:inline">
-                  Showing {pageStart}-{pageEnd} of {templates.length}
-                </span>
-              </p>
-
-              <div className="justify-self-end">
-                {effectivePage < totalPages ? (
-                  <Link
-                    href={pageHref(effectivePage + 1)}
-                    aria-label="Go to next page"
-                    scroll={false}
-                    className="px-3 py-1.5 text-xs uppercase tracking-wide rounded-md border border-dashed transition-colors duration-200 border-brand-neutral-300 text-brand-neutral-100 hover:text-brand-white hover:border-solid hover:border-brand-neutral-300 hover:bg-brand-neutral-600"
-                  >
-                    Next
-                  </Link>
-                ) : null}
-              </div>
-            </div>
-          )}
         </div>
       </div>
     </div>

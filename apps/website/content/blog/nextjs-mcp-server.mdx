@@ -3,6 +3,7 @@ title: "Next.js MCP Server: Add MCP to Your Next.js App"
 description: "Add an MCP server to an existing Next.js app with xmcp: route handler, first tool, local testing, auth, and deploying to Vercel."
 summary: "An end-to-end tutorial for adding an MCP endpoint to a Next.js App Router project with xmcp, from the first tool to an authenticated deployment on Vercel."
 category: "guides"
+lastModified: "2026-12-22"
 topic: "building"
 date: "2026-11-26"
 unlisted: true
@@ -249,6 +250,12 @@ Push the project to Git and import it in Vercel. Nothing MCP-specific needs conf
 Add secrets such as API keys or auth server credentials in the project's environment variable settings, not as `NEXT_PUBLIC_` variables, which Next.js inlines into browser code ([Next.js docs](https://nextjs.org/docs/app/guides/environment-variables)). Changes to environment variables apply only to new deployments ([Vercel docs](https://vercel.com/docs/environment-variables)), so redeploy after editing them. For more on handling keys, see [MCP credentials](/blog/mcp-server-credentials).
 
 If you added auth, update production values before sharing the URL: the authorization server in the metadata route, the audience your verifier expects, and, for Better Auth, the `baseURL` and `mcpResource` in `src/lib/auth.ts`. Then point your client at the production URL and check that a request without a token gets `401`.
+
+## How can ChatGPT look up an order in my Next.js app?
+
+Connect ChatGPT to your deployed HTTPS endpoint at `/mcp` using the [ChatGPT setup guide](/blog/mcp-with-openai#can-chatgpt-use-mcp-servers). A browser session on your development machine cannot give ChatGPT access to `localhost`.
+
+With the sample data above, ask “Has order 1001 shipped?” Check that ChatGPT calls `get-order-status` with `orderId` set to the string `"1001"` and reports `shipped`. Before using real orders, authenticate the caller and check that they can read the requested order in the handler.
 
 ## Should I use xmcp or Vercel's mcp-handler?
 
