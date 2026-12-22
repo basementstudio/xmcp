@@ -133,6 +133,16 @@ const nextConfig: NextConfig = {
         },
         { source: "/faq", has: acceptsMarkdown, destination: "/faq.md" },
         {
+          source: "/showcase",
+          has: acceptsMarkdown,
+          destination: "/showcase.md",
+        },
+        {
+          source: "/telemetry",
+          has: acceptsMarkdown,
+          destination: "/telemetry.md",
+        },
+        {
           source: "/docs/:slug*",
           has: acceptsMarkdown,
           destination: "/llms.mdx/:slug*",
@@ -143,8 +153,11 @@ const nextConfig: NextConfig = {
           has: acceptsMarkdown,
           destination: "/llms-blog.mdx/:slug+",
         },
-        // Single-segment `:slug` so the /templates index (handled above) and
-        // /templates/category/* keep their own behavior.
+        {
+          source: "/templates/category/:slug([a-z0-9-]+)",
+          has: acceptsMarkdown,
+          destination: "/llms-templates.mdx/category/:slug",
+        },
         {
           source: "/templates/:slug",
           has: acceptsMarkdown,
@@ -160,6 +173,10 @@ const nextConfig: NextConfig = {
         { source: "/docs.mdx", destination: "/llms.mdx" },
         { source: "/blog/:slug*.md", destination: "/llms-blog.mdx/:slug*" },
         { source: "/blog/:slug*.mdx", destination: "/llms-blog.mdx/:slug*" },
+        {
+          source: "/templates/category/:slug.:ext(md|mdx)",
+          destination: "/llms-templates.mdx/category/:slug",
+        },
         {
           source: "/templates/:slug.md",
           destination: "/llms-templates.mdx/:slug",

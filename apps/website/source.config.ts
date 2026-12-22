@@ -9,6 +9,7 @@ import {
   rehypeCodeDefaultOptions,
 } from "fumadocs-core/mdx-plugins";
 import { xmcpAyuDarkTheme, xmcpLightTheme } from "@/lib/shiki-theme";
+import { componentMarkdown } from "./lib/component-markdown";
 import { GUIDE_TOPICS } from "@/lib/guide-topics";
 
 export const docs = defineDocs({
@@ -60,6 +61,7 @@ export const blog = defineDocs({
 
 export default defineConfig({
   mdxOptions: {
+    remarkPlugins: [componentMarkdown],
     rehypeCodeOptions: {
       lazy: true,
       experimentalJSEngine: true,

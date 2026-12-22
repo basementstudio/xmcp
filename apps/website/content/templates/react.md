@@ -82,4 +82,4 @@ node dist/http.js
 ## Learn More
 
 - [xmcp Documentation](https://xmcp.dev/docs)
-- [ChatGPT Widgets Guide](https://xmcp.dev/docs/integrations/chatgpt)
+- [MCP Apps Guide](https://xmcp.dev/docs/core-concepts/mcp-apps)

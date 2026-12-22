@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { XMCP_MARK } from "@/lib/xmcp-mark";
 
 // Mirrors an inquirer session: only what a person types is written out.
 // Output and picked answers appear a line at once, list prompts show their
@@ -13,21 +14,6 @@ const POINTER_PAUSE_MS = 320;
 // The wordmark prints as a quick terminal flourish after the success message.
 const MARK_CHARACTER_MS = 4;
 const PAUSES = { launch: 750, prompt: 400, work: 1800 } as const;
-
-// Supplied xmcp wordmark, with its outer whitespace trimmed.
-const XMCP_MARK = String.raw` ░░▓██▓░░   ░▓▓░░█▓░░
-░▓█▓▒████▒░░▓█████▓░ ░░     ░░     ░░         ░░░       ░░░
-▒▒░  ░████▒▒▒▓▓█▓▒  ░▓█▒   ░▓▓▒░ ░░▓▓▒      ░▒▓▓▒     ░▒▓██▓░░
-      ░█████▒▒░   ░▒▓███▓▒▒▓███▓▒▒▓███▓░ ░▓██▓████▒░▒▓██░▒███▒░
-   ░▒▒▒▓████▒▒▒▒▒   ▒███▓░░▒███▓░░▒███▓░▒███▓░▒▓█▓░ ▒███░ ▒███░
- ░▒████████████▓░   ▒███▓░ ▒███▒░░▒███▓░▒███▓  ░▒▓  ▒███░ ▒███░
-        ▒████▓░     ▒███▓░ ▒███▒░░▒███▓ ▒███▓       ▒███░ ▒███░
-     ░░▒▒░░████▒░   ▒███▓░ ▒███▒░░▒███▓ ▒███▓  ░░░▒ ▒███▓▒▓██▒░
-  ░░░▓▓░░  ░▓████░░░▒███▓░░▒███▓░░▒███▓░░████▒░▓▓▒  ▒███░ ░░
- ░▒██████▒░▒░▓████▒▓▓▓██▓▒▒▓▓█▓▓▒░▓▓█▓▓▒ ░▒▓███▒░  ░▓███▒░░
-░████▓▓███▒░ ░▓█▒░░░ ░░░    ░░░░   ░░░      ░░░░   ░░░░░░░░
-░▓█▓░ ░▒▒░    ░░
- ░▒█▓`;
 
 export type ShellLine = {
   text: string;

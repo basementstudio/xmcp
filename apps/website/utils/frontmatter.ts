@@ -1,11 +1,8 @@
 import matter from "gray-matter";
-
-const yaml = require("js-yaml") as {
-  load: (input: string) => unknown;
-};
+import { load } from "js-yaml";
 
 function parseYaml(input: string): object {
-  return (yaml.load(input) ?? {}) as object;
+  return (load(input) ?? {}) as object;
 }
 
 export function parseFrontmatter(input: string) {

@@ -1,7 +1,7 @@
 import { remark } from "remark";
 import remarkGfm from "remark-gfm";
 import remarkRehype from "remark-rehype";
-import { toJsxRuntime } from "hast-util-to-jsx-runtime";
+import { toJsxRuntime, type Components } from "hast-util-to-jsx-runtime";
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 import { visit } from "unist-util-visit";
 import type { Root } from "hast";
@@ -22,7 +22,18 @@ function safeUrl(value: unknown, baseUrl: string, image = false) {
   }
 }
 
-export async function renderReleaseNotes(source: string, baseUrl: string) {
+export async function renderReleaseNotes(
+  source: string,
+  baseUrl: string,
+  components: Partial<Components> = {
+    pre: ({ children, ...props }) => (
+      <CodeBlock>
+        <pre {...props}>{children}</pre>
+      </CodeBlock>
+    ),
+    table: ContentTable,
+  }
+) {
   const processor = remark().use(remarkGfm).use(remarkRehype);
   // Plain Markdown only: remark-rehype discards raw HTML, and no MDX is evaluated.
   const tree = (await processor.run(processor.parse(source))) as Root;
@@ -56,14 +67,7 @@ export async function renderReleaseNotes(source: string, baseUrl: string) {
     jsx,
     jsxs,
     development: false,
-    components: {
-      pre: ({ children, ...props }) => (
-        <CodeBlock>
-          <pre {...props}>{children}</pre>
-        </CodeBlock>
-      ),
-      table: ContentTable,
-    },
+    components,
   });
 }
 

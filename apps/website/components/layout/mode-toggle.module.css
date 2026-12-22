@@ -1,0 +1,44 @@
+.toggle {
+  position: fixed;
+  z-index: 40;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  padding: 3px;
+  border: 1px solid var(--site-rule);
+  border-radius: 999px;
+  background: var(--site-card);
+  color: var(--site-text);
+  box-shadow: var(--site-shadow);
+  font:
+    500 11px/1 var(--font-geist-mono),
+    monospace;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.toggle > * {
+  padding: 11px 15px;
+  border-radius: inherit;
+}
+
+.toggle span {
+  color: var(--site-ink);
+  background: var(--site-well);
+}
+
+.toggle a:is(:hover, :focus-visible) {
+  color: var(--site-code-accent);
+}
+
+.toggle[data-faded="true"]:not(:focus-within) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .toggle {
+    transition: opacity 200ms;
+  }
+}

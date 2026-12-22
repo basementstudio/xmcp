@@ -54,13 +54,12 @@ export function HomeHero({ version }: { version?: string }) {
       <div className="editorial-lede">
         <p>
           <span className="text-brand-white">
-            Build and ship <code className="site-inline-code">MCP servers</code>{" "}
-            with the code you already know.
+            xmcp turns TypeScript functions into{" "}
+            <code className="site-inline-code">MCP tools</code>.
           </span>{" "}
           <span className="text-brand-neutral-200">
-            Give AI applications access to your tools, data, and workflows.
-            Write TypeScript functions; xmcp handles the protocol, validation,
-            and transport.
+            Use this open-source framework from basement.studio to run an MCP
+            server on its own or inside your existing web app.
           </span>
         </p>
       </div>
@@ -69,7 +68,7 @@ export function HomeHero({ version }: { version?: string }) {
           Build your first TypeScript MCP server
         </Link>
         {" · "}
-        <Link className="underline" href="/blog/best-mcp-server-frameworks">
+        <Link className="underline" href="/compare">
           Compare MCP frameworks
         </Link>
       </p>

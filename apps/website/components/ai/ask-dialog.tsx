@@ -15,6 +15,7 @@ import {
   Cross2Icon as X,
 } from "@/components/ui/site-icons";
 import { cn } from "@/lib/cn";
+import { useIsMobile } from "@/hooks/use-mobile";
 import Link from "fumadocs-core/link";
 import { type UIMessage, useChat, type UseChatHelpers } from "@ai-sdk/react";
 import type { ProvideLinksToolSchema } from "@/lib/inkeep-qa-schema";
@@ -524,33 +525,7 @@ export function AskAIDialog({ open, onOpenChange }: AskAIDialogProps) {
     }),
   });
 
-  const [isMobile, setIsMobile] = useState(false);
-
-  useEffect(() => {
-    const checkMobile = () => {
-      setIsMobile(window.innerWidth < 768); // md breakpoint
-    };
-
-    checkMobile();
-    window.addEventListener("resize", checkMobile);
-    return () => window.removeEventListener("resize", checkMobile);
-  }, []);
-
-  const onKeyPress = (e: KeyboardEvent) => {
-    if (e.key === "Escape" && open) {
-      onOpenChange(false);
-      e.preventDefault();
-    }
-  };
-
-  const onKeyPressRef = useRef(onKeyPress);
-  onKeyPressRef.current = onKeyPress;
-
-  useEffect(() => {
-    const listener = (e: KeyboardEvent) => onKeyPressRef.current(e);
-    window.addEventListener("keydown", listener);
-    return () => window.removeEventListener("keydown", listener);
-  }, []);
+  const isMobile = useIsMobile();
 
   return (
     <Context

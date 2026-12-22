@@ -6,6 +6,9 @@ export const source = loader({
   source: docs.toFumadocsSource(),
 });
 
+// Keep the same product definition in the overview and agent indexes.
+export const projectDescription = source.getPage([])!.data.description;
+
 export function getIntegrationPages() {
   return source
     .getPages()

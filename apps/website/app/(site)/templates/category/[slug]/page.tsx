@@ -1,0 +1,119 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { SITE_URL } from "@/lib/base-url";
+import { getTemplates } from "@/app/templates/utils/content";
+import {
+  collectUniqueCategories,
+  resolveCategory,
+} from "@/app/templates/utils/categories";
+import { slugifyCategory } from "@/app/templates/utils/slug";
+import { humanizeMetadataName } from "@/app/templates/utils/detail";
+import { getCategoryCopy } from "@/app/templates/utils/category-copy";
+import { TemplatesListing } from "@/components/templates/listing";
+import { JsonLd } from "@/components/seo/json-ld";
+import {
+  getBreadcrumbSchema,
+  getTemplatesItemListSchema,
+} from "@/lib/structured-data";
+
+export const dynamic = "force-static";
+export const revalidate = 1800; // 30 minutes
+
+type CategoryPageProps = {
+  params: Promise<{ slug: string }>;
+};
+
+export async function generateStaticParams() {
+  const templates = getTemplates();
+  const categories = collectUniqueCategories(templates);
+  return categories.map((category) => ({ slug: slugifyCategory(category) }));
+}
+
+export async function generateMetadata(
+  props: CategoryPageProps
+): Promise<Metadata> {
+  const params = await props.params;
+  const { match } = resolveCategory(getTemplates(), params.slug);
+
+  if (!match) {
+    return {
+      title: "Category not found - xmcp",
+      description: "The requested category could not be found.",
+    };
+  }
+
+  const label = humanizeMetadataName(match);
+  const copy = getCategoryCopy(params.slug, label);
+  const title = `${copy.title} | xmcp`;
+  const description = copy.description;
+  const canonical = `${SITE_URL}/templates/category/${params.slug}`;
+
+  return {
+    title,
+    description,
+    alternates: { canonical, types: { "text/markdown": `${canonical}.md` } },
+    openGraph: {
+      title,
+      description,
+      url: canonical,
+      siteName: "xmcp",
+      type: "website",
+      locale: "en_US",
+      images: {
+        url: `${SITE_URL}/api/og/templates`,
+        width: 1200,
+        height: 630,
+      },
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: {
+        url: `${SITE_URL}/api/og/templates`,
+        width: 1200,
+        height: 630,
+      },
+    },
+  };
+}
+
+export default async function CategoryPage(props: CategoryPageProps) {
+  const params = await props.params;
+  const { filtered, categories, match } = resolveCategory(
+    getTemplates(),
+    params.slug
+  );
+
+  if (!match) {
+    notFound();
+  }
+
+  const label = humanizeMetadataName(match);
+
+  return (
+    <main id="main-content" className="site-page-grid">
+      <JsonLd
+        data={[
+          ...(filtered.length > 0
+            ? [getTemplatesItemListSchema(filtered, SITE_URL)]
+            : []),
+          getBreadcrumbSchema(
+            [
+              { name: "Home", url: "/" },
+              { name: "Templates", url: "/templates" },
+              { name: label, url: `/templates/category/${params.slug}` },
+            ],
+            SITE_URL
+          ),
+        ]}
+      />
+      <TemplatesListing
+        templates={filtered}
+        categories={categories}
+        currentCategory={params.slug}
+        introduction={getCategoryCopy(params.slug, label)}
+      />
+    </main>
+  );
+}

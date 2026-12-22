@@ -59,6 +59,8 @@ The MCP server doesn't replace your API. It's an AI-native interface to the same
 
 ## Building the MCP side with xmcp
 
+Already have an OpenAPI spec? [Generate TypeScript tools from selected operations](/docs/guides/import-openapi) and review the handlers before connecting a client. If a vendor already offers the tools you need, [compare building your own server with using an existing one](/blog/build-vs-use-existing-mcp-server).
+
 [xmcp](/docs) handles the MCP layer in TypeScript. You drop tool files in `src/tools/` and they're exposed over MCP automatically — no manual registration, no transport wiring:
 
 ```typescript title="src/tools/get-order.ts"

@@ -20,7 +20,7 @@ export interface DocsPageProps {
 export function DocsPage({ toc = [], pageActions, ...props }: DocsPageProps) {
   return (
     <AnchorProvider toc={toc}>
-      <article className="site-article">
+      <article id="main-content" tabIndex={-1} className="site-article">
         <div className="site-article-content">
           {props.children}
           <Footer />
