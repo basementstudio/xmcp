@@ -6,6 +6,11 @@ export type GitHubPlacement =
 export type Tool = "openapi" | "playground" | "diagnostics" | "starter";
 export type ToolAction = "generate" | "copy" | "download" | "run" | "validate";
 
+/** Counts clicks on the Human / Machine switch by the view being opened. */
+export function trackModeSwitch(to: "human" | "machine") {
+  track("mode_switch_click", { to });
+}
+
 export function trackGitHubClick(placement: GitHubPlacement, slug?: string) {
   track("github_click", slug ? { placement, slug } : { placement });
 }

@@ -19,7 +19,6 @@ import { slugifyCategory } from "@/app/templates/utils/slug";
 import { blogSource, source } from "@/lib/source";
 import { machineComponents } from "../content";
 import { DocsIndex, indexes, Templates } from "../indexes";
-import { MachineNav } from "../machine-nav";
 import styles from "../machine.module.css";
 
 type Props = PageProps<"/ai/[...slug]">;
@@ -90,7 +89,7 @@ async function resolvePage({ params }: Props) {
   const path = (await params).slug.join("/");
   const canonical = path === "home" ? "/" : `/${path}`;
   const markdown = path === "home" ? "/index.md" : `${canonical}.md`;
-  return { ...getDocument(path), path, canonical, markdown };
+  return { ...getDocument(path), canonical, markdown };
 }
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
@@ -106,20 +105,17 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 }
 
 export default async function MachinePage(props: Props) {
-  const { title, content, path, markdown } = await resolvePage(props);
+  const { title, content, markdown } = await resolvePage(props);
   return (
-    <>
-      <MachineNav current={path} />
-      <article>
-        <div className={styles.caption} aria-hidden="true">
-          {title}
-        </div>
-        <header>
-          <h1>{title}</h1>
-          <a href={markdown}>Raw .md</a>
-        </header>
-        {content}
-      </article>
-    </>
+    <article>
+      <div className={styles.caption} aria-hidden="true">
+        {title}
+      </div>
+      <header>
+        <h1>{title}</h1>
+        <a href={markdown}>Raw .md</a>
+      </header>
+      {content}
+    </article>
   );
 }
