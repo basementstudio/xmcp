@@ -175,6 +175,20 @@ for (const path of paths) {
     ["#050505"],
     mirror
   );
+  if (path === "/") {
+    const keys = new Set();
+    for (const [tag] of machine.matchAll(
+      /<a\s[^>]*aria-keyshortcuts="[^"]+"[^>]*>/g
+    )) {
+      const shortcut = attrs(tag);
+      const key = shortcut["aria-keyshortcuts"];
+      assert.match(key, /^[a-z]$/, tag);
+      assert(shortcut["aria-label"].toLowerCase().includes(key), tag);
+      assert(!keys.has(key), `duplicate Machine shortcut: ${key}`);
+      keys.add(key);
+    }
+    assert(keys.size > 0, "missing Machine shortcuts");
+  }
   assert(machine.includes(`href="${path}">Human</a>`), mirror);
   assert(
     machine.includes("<article>") && !machine.includes("data-persistent-hero"),

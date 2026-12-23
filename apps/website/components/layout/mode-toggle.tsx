@@ -1,9 +1,15 @@
 "use client";
 
+import { Analytics, type BeforeSend } from "@vercel/analytics/next";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { trackModeSwitch } from "@/lib/analytics";
 import { machinePath } from "@/lib/machine-path";
 import styles from "./mode-toggle.module.css";
+
+// Machine pages mirror human ones, so count the switch but not their pageviews.
+const clicksOnly: BeforeSend = (event) =>
+  event.type === "pageview" ? null : event;
 
 export function ModeToggle({ mode }: { mode: "human" | "machine" }) {
   const pathname = usePathname();
@@ -35,17 +41,23 @@ export function ModeToggle({ mode }: { mode: "human" | "machine" }) {
       aria-label="Site mode"
       className={styles.toggle}
       data-faded={footerVisible}
+      data-print={machine ? "framed" : undefined}
     >
       {machine ? (
-        <a href={humanPath}>Human</a>
+        <a href={humanPath} onClick={() => trackModeSwitch("human")}>
+          Human
+        </a>
       ) : (
         <span aria-current="page">Human</span>
       )}
       {machine ? (
         <span aria-current="page">Machine</span>
       ) : (
-        <a href={machineHref}>Machine</a>
+        <a href={machineHref} onClick={() => trackModeSwitch("machine")}>
+          Machine
+        </a>
       )}
+      {machine && <Analytics beforeSend={clicksOnly} />}
     </nav>
   );
 }

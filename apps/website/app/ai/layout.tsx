@@ -2,6 +2,8 @@ import Link from "next/link";
 import localFont from "next/font/local";
 import { ModeToggle } from "@/components/layout/mode-toggle";
 import { XMCP_MARK } from "@/lib/xmcp-mark";
+import { playIntro } from "./intro";
+import { MachineTerminal } from "./machine-terminal";
 import styles from "./machine.module.css";
 
 const terminal = localFont({
@@ -35,12 +37,24 @@ export default function MachineLayout({
 }) {
   return (
     <div className={`${styles.screen} ${terminal.variable}`}>
-      <Link href="/ai/home" aria-label="xmcp home" className={styles.mark}>
+      <canvas
+        data-intro
+        aria-hidden="true"
+        className={styles.intro}
+        suppressHydrationWarning
+      />
+      <script
+        dangerouslySetInnerHTML={{ __html: `(${playIntro.toString()})()` }}
+      />
+      <Link
+        href="/ai/home"
+        aria-label="xmcp home"
+        className={styles.mark}
+        data-print="wordmark"
+      >
         <span aria-hidden="true">{XMCP_MARK}</span>
       </Link>
-      <div className={styles.terminal}>
-        <main id="main-content">{children}</main>
-      </div>
+      <MachineTerminal>{children}</MachineTerminal>
       <ModeToggle mode="machine" />
     </div>
   );

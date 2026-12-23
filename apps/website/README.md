@@ -22,7 +22,22 @@ and [its Machine view](http://localhost:3000/ai/docs/getting-started/installatio
 The homepage maps to [/ai/home](http://localhost:3000/ai/home), which also
 serves as the fallback for the interactive terminal.
 
-The human layout in `app/(site)` owns the interactive site and analytics.
+In Machine view, press the underlined letter to open a section. For example,
+press D for Docs, L for Changelog, or E for Telemetry. Focus then moves to the
+page, so Tab continues from its first link. J and K move to the next and previous
+link on the page. In the section menu, Left, Right, Home and End also move focus.
+The Letter keys button below the page turns these letters off until you leave
+Machine view.
+
+`app/ai/intro.ts` prints the first screen in ASCII when a Machine page loads, one
+line after another, then refreshes it into the final blocks and borders. Any input
+skips it, and it doesn't run with reduced motion.
+
+The Human / Machine switch sends a `mode_switch_click` event to Vercel Web
+Analytics, with `to` set to `human` or `machine`. Machine view sends these events
+but no pageviews.
+
+The human layout in `app/(site)` owns the interactive site and its page analytics.
 The `app/ai` layout renders a text-first HTML version from the same content.
 Machine view uses the [Noted Charcoal palette](https://noted.computer/assets/themes.css)
 and [terminal typography](https://noted.computer/assets/site.css). Its theme is
