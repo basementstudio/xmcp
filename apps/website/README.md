@@ -26,8 +26,8 @@ In Machine view, press the underlined letter to open a section. For example,
 press D for Docs, L for Changelog, or E for Telemetry. Focus then moves to the
 page, so Tab continues from its first link. J and K move to the next and previous
 link on the page. In the section menu, Left, Right, Home and End also move focus.
-The Letter keys button below the page turns these letters off until you leave
-Machine view.
+The Letter keys button below the page turns all of these letters off, including J
+and K, until you leave Machine view.
 
 `app/ai/intro.ts` prints the first screen in ASCII when a Machine page loads, one
 line after another, then refreshes it into the final blocks and borders. Any input

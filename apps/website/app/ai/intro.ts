@@ -151,10 +151,8 @@ export function playIntro() {
     const cover = getComputedStyle(canvas);
     // The stylesheet lifts the cover if the font takes too long. Don't put it
     // back. A restored or linked position is below what this prints.
-    if (cover.visibility === "hidden" || window.scrollY) {
-      canvas.style.display = "none";
-      return;
-    }
+    if (cover.visibility === "hidden" || window.scrollY) finish();
+    if (listeners.signal.aborted) return;
 
     const view = canvas.getBoundingClientRect();
     const scale = window.devicePixelRatio;
@@ -191,23 +189,6 @@ export function playIntro() {
       context.textBaseline = "middle";
       context.fillText(glyph, cell.centerX, cell.centerY);
       context.restore();
-    }
-
-    const listeners = new AbortController();
-    let request = 0;
-    function finish() {
-      cancelAnimationFrame(request);
-      listeners.abort();
-      canvas.style.display = "none";
-      canvas.width = canvas.height = 0;
-    }
-    // Any input skips the intro, and still does what it normally does. Capture
-    // it, because React stops events it can't handle until it has hydrated.
-    for (const name of ["keydown", "pointerdown", "scroll", "resize"]) {
-      window.addEventListener(name, finish, {
-        capture: true,
-        signal: listeners.signal,
-      });
     }
 
     const cost = (cell: Cell) => (cell.printed ? 1 : BLANK_COST);
@@ -252,6 +233,24 @@ export function playIntro() {
       if (refreshed === drafts.length) finish();
     }
     request = requestAnimationFrame(draw);
+  }
+
+  const listeners = new AbortController();
+  let request = 0;
+  const finish = () => {
+    cancelAnimationFrame(request);
+    listeners.abort();
+    canvas.style.display = "none";
+    canvas.width = canvas.height = 0;
+  };
+  // Any input skips the intro, even before it starts, and still does what it
+  // normally does. Capture it, because React stops events it can't handle until
+  // it has hydrated.
+  for (const name of ["keydown", "pointerdown", "scroll", "resize"]) {
+    window.addEventListener(name, finish, {
+      capture: true,
+      signal: listeners.signal,
+    });
   }
 
   // Cover the page while it parses. The stylesheet lifts the cover if the font

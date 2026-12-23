@@ -128,9 +128,11 @@ export function MachineTerminal({ children }: { children: React.ReactNode }) {
         {children}
       </main>
       <div className={styles.keys} data-print>
-        <span>
-          <kbd>J</kbd>/<kbd>K</kbd> next/previous link
-        </span>
+        {shortcuts && (
+          <span>
+            <kbd>J</kbd>/<kbd>K</kbd> next/previous link
+          </span>
+        )}
         <button
           type="button"
           aria-pressed={shortcuts}

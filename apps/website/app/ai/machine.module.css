@@ -173,6 +173,10 @@
   color: var(--c-bar-hot);
 }
 
+.keys button {
+  margin-left: auto;
+}
+
 .keys button:is(:hover, :focus-visible) {
   color: var(--c-bar-sel-fg);
   background: var(--c-bar-sel-bg);
