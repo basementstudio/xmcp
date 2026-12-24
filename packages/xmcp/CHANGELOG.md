@@ -1,5 +1,11 @@
 # xmcp
 
+## 1.18.0
+
+### Minor Changes
+
+- 2d8f2ad: Import `getRequestContext` and the `RequestContext` type from `xmcp/request-context` to avoid bundling unrelated exports. Node servers that include Express now ship compressed MIME and character encoding tables.
+
 ## 1.17.0
 
 ### Minor Changes
