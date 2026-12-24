@@ -225,7 +225,7 @@ A payment is accepted when the block:
 - is a confirmed state block with subtype `send`
 - sends to the configured `nano.wallet` (checksum validated)
 - sends at least the tool price (previous balance minus the block's balance)
-- was first seen by the node within `maxPaymentAge` seconds, when the node reports a timestamp
+- was first seen by the node within `maxPaymentAge` seconds (a block the node reports no arrival time for, `local_timestamp` 0 or missing, is refused)
 - has not already paid for another call on this server
 
 The block hash and payer are returned in `payment()` and in the `x402/payment-response` metadata. If the tool returns an error, the block can be used again for a retry.
@@ -235,7 +235,7 @@ Things to know before using it:
 - By default the block hash is a bearer proof. Anyone who sees the block on the public ledger could present it first, so keep `maxPaymentAge` short, or turn on `requireBinding`.
 - By default used block hashes are kept in memory. They are forgotten on restart and are not shared between server instances. Set `claimsFile` to keep them across restarts.
 - Verification depends on the Nano node RPC you configure. Use a node you trust.
-- Each call to the node at a `rpc` URL is abandoned after 10 seconds, so a node that stops answering fails the payment instead of holding the tool call open. Pass a function as `rpc` to perform the calls yourself. If the node stops answering after a signed block was sent for publishing, the error carries the block hash, and a client must check that hash (or retry with it) before paying again.
+- Each call to the node at a `rpc` URL is abandoned after 10 seconds, so a node that stops answering fails the payment instead of holding the tool call open. Pass a function as `rpc` to perform the calls yourself; its `block_info` answer must include `local_timestamp` (as a node's does), because a block with no arrival time is always refused (`maxPaymentAge` defaults to 300 seconds). If the node stops answering after a signed block was sent for publishing, the error carries the block hash, and a client must check that hash (or retry with it) before paying again.
 
 ### Paying with a signed block
 
