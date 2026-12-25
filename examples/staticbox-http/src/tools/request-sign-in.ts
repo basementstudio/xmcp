@@ -5,7 +5,7 @@ import {
   pageUrl,
   signInResponse,
   staticboxRequest,
-  toolResult,
+  toolError,
 } from "../staticbox";
 
 export const schema = {
@@ -18,6 +18,13 @@ export const schema = {
     .default("Please sign in, then press Done.")
     .describe("Short instruction shown to the person in the live browser"),
 };
+// The plain object returned below becomes structuredContent.
+export const outputSchema = {
+  pageUrl: z.string(),
+  viewUrl: z.url(),
+  expiresAt: z.string(),
+};
+
 export const metadata: ToolMetadata = {
   name: "request-sign-in",
   description:
@@ -36,15 +43,12 @@ export default async function requestSignIn({
   const opened = await staticboxRequest("navigate", navigationResponse, {
     url,
   });
-  if (!opened.ok) return toolResult(opened);
+  if (!opened.ok) return toolError(opened.error);
   const link = await staticboxRequest("handoff", signInResponse, { note });
-  if (!link.ok) return toolResult(link);
-  return toolResult({
-    ok: true,
-    data: {
-      pageUrl: opened.data.url,
-      viewUrl: link.data.view_url,
-      expiresAt: link.data.expires,
-    },
-  });
+  if (!link.ok) return toolError(link.error);
+  return {
+    pageUrl: opened.data.url,
+    viewUrl: link.data.view_url,
+    expiresAt: link.data.expires,
+  };
 }

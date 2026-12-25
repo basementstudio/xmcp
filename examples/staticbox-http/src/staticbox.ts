@@ -25,23 +25,14 @@ export const signInStatusResponse = z.object({
   done: z.boolean(),
 });
 
-type ToolResult = {
-  isError?: boolean;
-  content: { type: "text"; text: string }[];
-};
-
 export type StaticBoxResult<T> =
   { ok: true; data: T } | { ok: false; error: string };
 
-export function toolResult<T>(result: StaticBoxResult<T>): ToolResult {
+/** Only failures need an explicit result; tools return their data as plain objects. */
+export function toolError(message: string) {
   return {
-    ...(result.ok ? {} : { isError: true }),
-    content: [
-      {
-        type: "text",
-        text: JSON.stringify(result.ok ? result.data : { error: result.error }),
-      },
-    ],
+    isError: true as const,
+    content: [{ type: "text" as const, text: message }],
   };
 }
 

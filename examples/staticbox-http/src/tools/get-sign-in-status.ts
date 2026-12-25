@@ -2,8 +2,11 @@ import type { ToolMetadata } from "xmcp";
 import {
   signInStatusResponse,
   staticboxRequest,
-  toolResult,
+  toolError,
 } from "../staticbox";
+
+// The plain object returned below becomes structuredContent.
+export const outputSchema = signInStatusResponse.shape;
 
 export const metadata: ToolMetadata = {
   name: "get-sign-in-status",
@@ -17,5 +20,6 @@ export const metadata: ToolMetadata = {
   },
 };
 export default async function getSignInStatus() {
-  return toolResult(await staticboxRequest("handoff", signInStatusResponse));
+  const status = await staticboxRequest("handoff", signInStatusResponse);
+  return status.ok ? status.data : toolError(status.error);
 }

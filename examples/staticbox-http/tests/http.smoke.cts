@@ -157,7 +157,7 @@ for (const protocolVersion of ["2025-03-26", "2026-07-28"]) {
         assert.equal((await request("tools/call", params, "")).status, 401);
         const called = await rpc("tools/call", params);
         assert.equal(called.result.isError, undefined, JSON.stringify(called));
-        outputs[name] = JSON.parse(called.result.content[0].text);
+        outputs[name] = called.result.structuredContent;
       }
       assert.deepEqual(outputs, {
         "read-page": {

@@ -18,7 +18,7 @@ Read pages in a hosted Chrome browser and hand over to a person when a site need
 - Create a private live-browser link so a person can sign in themselves.
 - Check when they have finished, then continue with the saved login.
 
-Passwords are typed in the live browser and stay out of MCP results. StaticBox is free for 7 days with a confirmed email and no card, then $5 a month.
+Passwords are typed in the live browser and stay out of MCP results. StaticBox is a paid service with a free trial: see its [pricing](https://staticbox.co/pricing).
 
 ## Run locally
 
