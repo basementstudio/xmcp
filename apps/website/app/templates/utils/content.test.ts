@@ -139,6 +139,7 @@ test("integration starters resolve to runnable workspace sources and their own l
   process.chdir(websiteDirectory);
   for (const provider of [
     "browserbase",
+    "staticbox",
     "firecrawl",
     "github",
     "linear",
@@ -179,6 +180,7 @@ test("deployment actions respect local-only and workspace starters without chang
   assert.deepEqual(buildDeployOptions(paper), []);
   for (const provider of [
     "browserbase",
+    "staticbox",
     "firecrawl",
     "github",
     "linear",

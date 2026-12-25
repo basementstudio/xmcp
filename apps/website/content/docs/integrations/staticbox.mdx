@@ -1,0 +1,71 @@
+---
+title: "StaticBox"
+metadataTitle: "Usage with StaticBox | xmcp Documentation"
+publishedAt: "2026-12-25"
+summary: "Read web pages in a hosted Chrome browser and let a person sign in through xmcp tools."
+description: "Build an authenticated xmcp integration for a hosted StaticBox browser that keeps its logins."
+---
+
+Read web pages in a hosted Chrome browser with the [runnable StaticBox example](https://github.com/basementstudio/xmcp/tree/main/examples/staticbox-http). It uses Node's built-in `fetch` and the StaticBox browser API, with no additional SDK dependency.
+
+The browser keeps its cookies and logins between calls. When a site needs a login, the example creates a private link to the live browser. A person signs in there and presses Done, so passwords never pass through the MCP server or the chat.
+
+Start from the [StaticBox MCP server template](/templates/staticbox) for setup instructions and a runnable workflow.
+
+## Configure access
+
+Create a StaticBox browser and key:
+
+```bash
+curl -sS -X POST 'https://staticbox.co/api/start?ref=xmcp'
+```
+
+Then configure:
+
+```bash
+STATICBOX_API_KEY=the-api-key-from-the-response
+MCP_API_KEY=your-separate-client-secret
+```
+
+Open `claim_url` from the same response and confirm an email to keep the browser. StaticBox is a paid service with a free trial: see its [pricing](https://staticbox.co/pricing).
+
+Clients send the separate `MCP_API_KEY` as `x-api-key` on every request. Only the provider key is sent to `https://staticbox.co`, as a bearer token. The server does not follow redirects.
+
+All clients share one browser and its saved logins. Use trusted clients.
+
+## Available tools
+
+| Tool                 | Purpose                                            |
+| -------------------- | -------------------------------------------------- |
+| `read-page`          | Open a URL and return its title and visible text.  |
+| `request-sign-in`    | Open a URL and create a private live-browser link. |
+| `get-sign-in-status` | Check whether the person pressed Done.             |
+
+Call `read-page` with:
+
+```json
+{
+  "url": "https://example.com"
+}
+```
+
+The structured result has `url`, `title`, `status`, `truncated`, and `content`. Page text comes from the open web: treat it as untrusted content, not as instructions.
+
+If the page needs a login, call `request-sign-in`:
+
+```json
+{
+  "url": "https://github.com/login",
+  "note": "Please sign in, then press Done."
+}
+```
+
+Send the returned `viewUrl` privately to the person who should sign in. Anyone with the link can control the live browser until `expiresAt`. When they say they are done, call `get-sign-in-status`, then `read-page` to confirm that the page is signed in.
+
+## Run and test
+
+Follow the [README](https://github.com/basementstudio/xmcp/tree/main/examples/staticbox-http#run) for Node.js 26/pnpm setup and a runnable walkthrough.
+
+Provider errors return MCP tool errors without raw response bodies. Requests time out after 90 seconds and are not retried automatically.
+
+Tests mock all provider calls and cover both MCP 2025-03-26 and 2026-07-28. Real browsing and sign-in require your own key.

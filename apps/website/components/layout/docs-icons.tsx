@@ -102,6 +102,7 @@ export const sidebarIcons: Partial<
   "/docs/integrations/dramatiq": IntegrationIcons.dramatiq,
   "/docs/integrations/shopify-hydrogen": IntegrationIcons.shopifyHydrogen,
   "/docs/integrations/browserbase": IntegrationIcons.browserbase,
+  "/docs/integrations/staticbox": IntegrationIcons.staticbox,
   "/docs/integrations/firecrawl": IntegrationIcons.firecrawl,
   "/docs/integrations/x": IntegrationIcons.x,
   "/docs/integrations/grok": IntegrationIcons.grok,
