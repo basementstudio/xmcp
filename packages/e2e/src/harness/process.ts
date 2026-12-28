@@ -115,6 +115,7 @@ export function startProcess(
   }
   return {
     completion,
+    kill,
     stop,
     waitForOutput,
     output: () => output,
