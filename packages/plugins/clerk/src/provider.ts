@@ -105,6 +105,8 @@ function clerkRouter(config: config): Router {
 }
 
 function clerkMiddleware(config: config): RequestHandler {
+  const challenge = `Bearer resource_metadata="${config.baseURL.replace(/\/$/, "")}/.well-known/oauth-protected-resource"`;
+
   return async (req: Request, res: Response, next: NextFunction) => {
     if (!req.path.startsWith("/mcp")) {
       next();
@@ -115,10 +117,7 @@ function clerkMiddleware(config: config): RequestHandler {
       const token = extractBearerToken(req.headers.authorization);
 
       if (!token) {
-        res.setHeader(
-          "WWW-Authenticate",
-          `Bearer resource_metadata="/.well-known/oauth-protected-resource"`
-        );
+        res.setHeader("WWW-Authenticate", challenge);
         res.status(401).json({
           error: "unauthorized",
           error_description: "Missing or invalid bearer token",
@@ -138,7 +137,7 @@ function clerkMiddleware(config: config): RequestHandler {
         } else if (result.error === "expired") {
           res.setHeader(
             "WWW-Authenticate",
-            `Bearer resource_metadata="/.well-known/oauth-protected-resource", error="invalid_token", error_description="Token has expired"`
+            `${challenge}, error="invalid_token", error_description="Token has expired"`
           );
           res.status(401).json({
             error: "token_expired",
@@ -148,7 +147,7 @@ function clerkMiddleware(config: config): RequestHandler {
         } else {
           res.setHeader(
             "WWW-Authenticate",
-            `Bearer resource_metadata="/.well-known/oauth-protected-resource", error="invalid_token"`
+            `${challenge}, error="invalid_token"`
           );
           res.status(401).json({
             error: "invalid_token",
@@ -165,10 +164,7 @@ function clerkMiddleware(config: config): RequestHandler {
       });
     } catch (error) {
       console.error("[Clerk] Authentication error:", error);
-      res.setHeader(
-        "WWW-Authenticate",
-        `Bearer resource_metadata="/.well-known/oauth-protected-resource", error="invalid_token"`
-      );
+      res.setHeader("WWW-Authenticate", `${challenge}, error="invalid_token"`);
       res.status(401).json({
         error: "server_error",
         error_description: "Authentication processing failed",
