@@ -155,6 +155,7 @@ class Run {
   listed = { tools: 0, prompts: 0, resources: 0 };
   annotationsAt?: string;
   outputAt?: string;
+  nonObjectOutputs: { at: string; type?: string }[] = [];
   requestIds = new Map<string, string>();
   responses: { id: unknown; where: string }[] = [];
   private flagged = new Set<string>();
@@ -249,17 +250,31 @@ function checkDiscover(run: Run, value: Json, where: string) {
   else checkCapabilities(run, value.capabilities, `${where}.capabilities`);
 }
 
-function checkSchema(run: Run, schema: unknown, at: string, output: boolean) {
-  if (schema === undefined) {
-    if (!output) run.flag("input-schema-missing", at);
-    return;
-  }
+function checkInputSchema(run: Run, schema: unknown, at: string) {
+  if (schema === undefined) return run.flag("input-schema-missing", at);
   if (!isObject(schema) || schema.type !== "object")
     return run.flag(
-      output ? "output-schema-type" : "input-schema-type",
+      "input-schema-type",
       `${at}.type`,
       preview(isObject(schema) ? schema.type : schema)
     );
+  checkObjectSchema(run, schema, at);
+  const used = combinators.filter((key) => key in schema);
+  if (used.length) run.flag("schema-combinator", at, used.join(", "));
+}
+
+function checkOutputSchema(run: Run, schema: unknown, at: string) {
+  run.outputAt ??= at;
+  if (!isObject(schema))
+    return run.flag("output-schema-invalid", at, preview(schema));
+  if (schema.type === "object") return checkObjectSchema(run, schema, at);
+  run.nonObjectOutputs.push({
+    at,
+    type: schema.type === undefined ? undefined : preview(schema.type),
+  });
+}
+
+function checkObjectSchema(run: Run, schema: Json, at: string) {
   const { properties, required } = schema;
   if (properties !== undefined) {
     if (!isObject(properties))
@@ -282,9 +297,6 @@ function checkSchema(run: Run, schema: unknown, at: string, output: boolean) {
           run.flag("schema-required-unknown", `${at}.required[${index}]`, name);
       });
   }
-  const used = combinators.filter((key) => key in schema);
-  if (!output && used.length)
-    run.flag("schema-combinator", at, used.join(", "));
 }
 
 function checkAnnotations(run: Run, annotations: unknown, at: string) {
@@ -319,11 +331,9 @@ function checkTools(run: Run, tools: unknown[], where: string) {
     }
     if (!isText(tool.description))
       run.flag("tool-description", `${at}.description`);
-    checkSchema(run, tool.inputSchema, `${at}.inputSchema`, false);
-    if (tool.outputSchema !== undefined) {
-      checkSchema(run, tool.outputSchema, `${at}.outputSchema`, true);
-      run.outputAt ??= `${at}.outputSchema`;
-    }
+    checkInputSchema(run, tool.inputSchema, `${at}.inputSchema`);
+    if (tool.outputSchema !== undefined)
+      checkOutputSchema(run, tool.outputSchema, `${at}.outputSchema`);
     if (tool.annotations !== undefined) {
       checkAnnotations(run, tool.annotations, `${at}.annotations`);
       run.annotationsAt ??= `${at}.annotations`;
@@ -616,11 +626,15 @@ function checkConsistency(run: Run) {
     for (const key of ["tools", "prompts", "resources"] as const)
       if (run.listed[key] > 0 && !(key in capabilities))
         run.flag("capability-undeclared", "capabilities", key);
-  if (run.version && revisions.includes(run.version)) {
-    if (run.annotationsAt && run.version < "2025-03-26")
-      run.flag("feature-annotations", run.annotationsAt, run.version);
-    if (run.outputAt && run.version < "2025-06-18")
-      run.flag("feature-output", run.outputAt, run.version);
+  const version = revisions.find((revision) => revision === run.version);
+  const legacy = version !== undefined && version < firstModernRevision;
+  for (const { at, type } of run.nonObjectOutputs)
+    run.flag(legacy ? "output-schema-type" : "output-schema-client", at, type);
+  if (version) {
+    if (run.annotationsAt && version < "2025-03-26")
+      run.flag("feature-annotations", run.annotationsAt, version);
+    if (run.outputAt && version < "2025-06-18")
+      run.flag("feature-output", run.outputAt, version);
   }
   if (run.requestIds.size)
     for (const { id, where } of run.responses)

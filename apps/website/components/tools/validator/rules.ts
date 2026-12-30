@@ -458,11 +458,28 @@ export const rules = {
     remedy: "Put arguments under properties of an object schema.",
     fix: "schema",
   },
+  "output-schema-invalid": {
+    severity: "error",
+    source: "schema",
+    title: "outputSchema is not a JSON Schema object",
+    remedy:
+      'Describe the result with a JSON Schema such as { "type": "object" }.',
+    fix: "output",
+  },
   "output-schema-type": {
     severity: "error",
     source: "schema",
-    title: 'outputSchema type must be "object"',
-    remedy: "Wrap list or scalar results in an object property.",
+    title: 'outputSchema type must be "object" before 2026-07-28',
+    remedy:
+      "The negotiated revision only accepts object output schemas. Wrap list or scalar results in an object property for its clients.",
+    fix: "output",
+  },
+  "output-schema-client": {
+    severity: "info",
+    source: "client",
+    title: "outputSchema is not an object schema",
+    remedy:
+      "Valid from 2026-07-28. Clients on earlier revisions need an object, so xmcp wraps the schema and its values under result for them.",
     fix: "output",
   },
   "schema-properties": {
