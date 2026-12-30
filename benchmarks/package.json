@@ -1,0 +1,25 @@
+{
+  "name": "xmcp-benchmarks",
+  "private": true,
+  "type": "module",
+  "description": "Standalone startup, latency, throughput and memory measurements for xmcp and the official MCP TypeScript SDK",
+  "scripts": {
+    "bench": "node src/cli.mjs run",
+    "bench:quick": "node src/cli.mjs run --profile quick",
+    "bench:container": "bash scripts/container.sh",
+    "report": "node src/cli.mjs report",
+    "publish-results": "node src/cli.mjs publish"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/client": "2.6.0",
+    "@modelcontextprotocol/node": "2.1.3",
+    "@modelcontextprotocol/server": "2.6.0",
+    "@xmcp-dev/compiler": "1.17.0",
+    "xmcp": "1.17.0",
+    "zod": "4.6.7"
+  },
+  "packageManager": "pnpm@10.8.1",
+  "engines": {
+    "node": ">=22.12"
+  }
+}
