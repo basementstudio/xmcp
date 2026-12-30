@@ -28,7 +28,7 @@ function run(headerValue: string | undefined) {
 
 describe("jwtAuthMiddleware", () => {
   it("accepts the Bearer scheme in any case", () => {
-    for (const scheme of ["Bearer", "bearer", "BEARER"]) {
+    for (const scheme of ["Bearer", "bearer", "BEARER", "bEaReR"]) {
       assert.deepEqual(run(`${scheme} ${token}`), {
         status: undefined,
         nextCalled: true,
@@ -38,7 +38,15 @@ describe("jwtAuthMiddleware", () => {
   });
 
   it("rejects a missing header, another scheme and a bad token", () => {
-    for (const header of [undefined, `Basic ${token}`, token, "bearer nope"]) {
+    const wrongSignature = jwt.sign({ sub: "user-1" }, "different-secret");
+    for (const header of [
+      undefined,
+      `Basic ${token}`,
+      token,
+      "bearer nope",
+      "BEARER ",
+      `bEaReR ${wrongSignature}`,
+    ]) {
       assert.deepEqual(run(header), {
         status: 401,
         nextCalled: false,
