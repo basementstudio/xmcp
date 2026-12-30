@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { Socket } from "node:net";
 
 import {
   NodeMcpRequestHandler,
@@ -289,11 +290,19 @@ export class StatelessStreamableHTTPTransport {
     process.on("SIGINT", this.shutdown.bind(this));
     process.on("SIGTERM", this.shutdown.bind(this));
 
-    // server.close() waits for keep-alive connections that were busy when it was
-    // called, so end each one once its response is sent.
-    this.server.on("request", (req, res) => {
+    // A busy keep-alive socket can outlive server.close(). HTTP/1.1 pipelining
+    // lets several requests share it, so only the last response can end it.
+    const pending = new WeakMap<Socket, number>();
+    this.server.on("request", ({ socket }, res) => {
+      pending.set(socket, (pending.get(socket) ?? 0) + 1);
       res.once("finish", () => {
-        if (this.shuttingDown) req.socket.end();
+        const remaining = pending.get(socket)! - 1;
+        if (remaining > 0) {
+          pending.set(socket, remaining);
+          return;
+        }
+        pending.delete(socket);
+        if (this.shuttingDown) socket.end();
       });
     });
   }

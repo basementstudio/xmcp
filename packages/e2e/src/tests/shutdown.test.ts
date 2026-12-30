@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
+import { connect } from "node:net";
 import { test } from "node:test";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import {
@@ -20,16 +22,19 @@ test(
       files: {
         // Finishing only after the signal arrives keeps the test free of sleeps.
         "src/tools/until-sigterm.ts": `import { once } from "node:events";
+import { setImmediate } from "node:timers/promises";
 import { z } from "zod";
 export const metadata = { name: "until-sigterm", description: "Runs until SIGTERM" };
-export const schema = { stuck: z.boolean() };
-export default async function untilSigterm({ stuck }: { stuck: boolean }) {
+export const schema = { stuck: z.boolean(), sequence: z.number().optional() };
+export default async function untilSigterm({ stuck, sequence }: { stuck: boolean; sequence?: number }) {
   const signal = once(process, "SIGTERM");
-  console.log("E2E_TOOL_STARTED");
+  console.log("E2E_TOOL_STARTED", sequence);
   await signal;
   console.log("E2E_SIGTERM_RECEIVED");
   if (stuck) await new Promise(() => {});
-  return "finished";
+  // Let the first response flush while the second call is still running.
+  if (sequence === 2) await setImmediate();
+  return sequence ? "finished-" + sequence : "finished";
 }
 `,
       },
@@ -86,6 +91,58 @@ export default async function untilSigterm({ stuck }: { stuck: boolean }) {
         })
       );
     }
+
+    await context.test(
+      "pipelined calls on one socket both complete",
+      async () => {
+        const server = await startHttpServer(fixture, "pipeline");
+        const { host, port } = new URL(server.url);
+        const socket = connect(Number(port), "127.0.0.1");
+        try {
+          // Send both requests together without waiting for the first response.
+          const requests = [1, 2].map((id) => {
+            const body = JSON.stringify({
+              jsonrpc: "2.0",
+              id,
+              method: "tools/call",
+              params: {
+                name: "until-sigterm",
+                arguments: { stuck: false, sequence: id },
+              },
+            });
+            return [
+              "POST /mcp HTTP/1.1",
+              "Host: " + host,
+              "Content-Type: application/json",
+              "Accept: application/json, text/event-stream",
+              "Content-Length: " + Buffer.byteLength(body),
+              "",
+              body,
+            ].join("\r\n");
+          });
+          let responses = "";
+          socket.setEncoding("utf8");
+          socket.on("data", (chunk) => {
+            responses += chunk;
+          });
+          const closed = once(socket, "close");
+          socket.write(requests.join(""));
+          await Promise.all([
+            server.waitForOutput(/E2E_TOOL_STARTED 1/),
+            server.waitForOutput(/E2E_TOOL_STARTED 2/),
+          ]);
+          await Promise.all([server.close(), closed]);
+          assert.equal(await server.completion, 0);
+          assert.deepEqual(responses.match(/finished-\d/g), [
+            "finished-1",
+            "finished-2",
+          ]);
+        } finally {
+          socket.destroy();
+          await server.close();
+        }
+      }
+    );
 
     await context.test("a second signal exits without waiting", () =>
       withRunningCall("auto", true, async (server, call) => {
