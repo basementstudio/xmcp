@@ -50,7 +50,7 @@ The structural fix is to not keep per-client session state on the server at all.
 
 This is how **xmcp's HTTP transport works by default — it's strictly stateless.** Each request carries everything the server needs to handle it; the server never relies on memory from a previous request. A restart does not invalidate a stored MCP session because no such session is retained. Requests can still fail during a deployment or time out; handle retries according to the operation’s side effects.
 
-An xmcp server never sends an `Mcp-Session-Id` header, so clients have no session ID to hold. Session-only requests get `405 Method Not Allowed` with `allow: POST`: a `GET` to open a standalone stream, and a `DELETE` to end a session. That's expected; see [MCP 405 Method Not Allowed and 406 Not Acceptable](/blog/mcp-405-method-not-allowed).
+An xmcp server never sends an `Mcp-Session-Id` header, so clients have no session ID to hold. On the built-in HTTP transport, session-only requests get `405 Method Not Allowed` with `allow: POST`: a `GET` to open a standalone stream, and a `DELETE` to end a session. That's expected; see [MCP 405 Method Not Allowed and 406 Not Acceptable](/blog/mcp-405-method-not-allowed).
 
 Enabling it is just the standard HTTP transport:
 

@@ -49,7 +49,9 @@ If you also get `405` or `406` here, check the URL path and the server logs. If 
 
 ## Which request caused it
 
-| Request                                            | Stateless xmcp response | Why                                                |
+These are the responses from xmcp's built-in HTTP transport. With a framework adapter, `GET` and `DELETE` depend on your routes: see [Framework adapters](#framework-adapters).
+
+| Request                                            | Built-in HTTP transport | Why                                                |
 | -------------------------------------------------- | ----------------------- | -------------------------------------------------- |
 | `GET /mcp` from a browser                          | `405`, `allow: POST`    | There is no page at the MCP endpoint               |
 | `GET /mcp` with `Accept: text/event-stream`        | `405`, `allow: POST`    | No standalone SSE stream without a session         |
@@ -154,11 +156,19 @@ Run the quick diagnostic request again. Expected result: `200 OK` with your tool
 
 The response to `GET` and `DELETE` depends on the transport mode, not on a bug.
 
-- **Stateless (xmcp's HTTP transport, and every xmcp adapter).** Each request is handled on its own, so there is no session stream to open with `GET` and no session to end with `DELETE`. Both return `405` with `allow: POST`. Clients should treat a `405` on `GET` as "no standalone stream" and continue with POST.
+- **Stateless (xmcp's built-in HTTP transport).** Each request is handled on its own, so there is no session stream to open with `GET` and no session to end with `DELETE`. Both return `405` with `allow: POST`. Clients should treat a `405` on `GET` as "no standalone stream" and continue with POST.
 - **Stateful servers.** A server that issues an `Mcp-Session-Id` may accept `GET` with that header to open a server-to-client stream, and `DELETE` to end the session. A stateful server can still answer `405` to `GET` if it doesn't offer the stream.
 - **The `2026-07-28` protocol revision.** Sessions and the `GET` stream were removed. Change notifications use a `subscriptions/listen` request instead. See the [stateless migration guide](/blog/mcp-2026-07-28-stateless-migration).
 
 Don't add a `GET` handler or session state to make the `405` go away. A client that needs a stream should use the request types the server supports.
+
+### Framework adapters
+
+The adapters are stateless too, but your framework decides which methods reach the MCP handler:
+
+- **Express and Fastify.** With the documented `GET` and `POST` routes, `GET` returns `405` and `DELETE` gets the framework's `404`.
+- **NestJS.** `GET` returns `200` with a `Method not allowed. MCP requires POST requests.` error in the body, and `DELETE` returns `404`.
+- **Next.js.** A method the route doesn't export returns Next.js's own `405`.
 
 ## Tested with
 
@@ -168,7 +178,7 @@ xmcp 1.17.0, `@modelcontextprotocol/server` 2.4.0, mcp-remote 0.19.0, and Node.j
 
 ### Is a 405 on GET /mcp an error?
 
-No. A stateless MCP endpoint only accepts POST. A browser visit, a health check that uses `GET /mcp`, or a client probing for an SSE stream gets `405` by design. Use `/health` for health checks.
+No. A stateless MCP endpoint only accepts POST. A browser visit, a health check that uses `GET /mcp`, or a client probing for an SSE stream gets `405` by design. Use `/health` for health checks on the built-in HTTP transport. Adapters don't add that route, so use one from your own app.
 
 ### Why does curl get 406 when the MCP Inspector works?
 

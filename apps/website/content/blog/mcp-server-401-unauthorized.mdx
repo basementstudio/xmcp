@@ -159,16 +159,27 @@ Cursor resolves `${env:XMCP_API_KEY}` from its own environment. The [developer C
 
 ### Match the header name
 
-Send the header your middleware reads. If clients can only send `Authorization: Bearer`, use `jwtAuthMiddleware` or an OAuth provider, or set `headerName` on `apiKeyAuthMiddleware`:
+Send the header your middleware reads. If a client can only send `Authorization: Bearer <key>`, read that header instead. `apiKeyAuthMiddleware` passes the whole header value to `validateApiKey`, so remove the `Bearer ` prefix before you compare:
 
 ```typescript title="src/middleware.ts"
+import { timingSafeEqual } from "node:crypto";
 import { apiKeyAuthMiddleware } from "xmcp";
 
+function isValidKey(key: string): boolean {
+  const expected = process.env.API_KEY;
+  if (!expected) return false;
+  const received = Buffer.from(key);
+  const wanted = Buffer.from(expected);
+  return received.length === wanted.length && timingSafeEqual(received, wanted);
+}
+
 export default apiKeyAuthMiddleware({
-  headerName: "x-api-key",
-  validateApiKey: async (apiKey) => apiKey === process.env.API_KEY,
+  headerName: "authorization",
+  validateApiKey: async (header) => isValidKey(header.replace(/^bearer /i, "")),
 });
 ```
+
+Clients that send `x-api-key` get a `401` after this change, because the middleware reads one header. For signed tokens, use `jwtAuthMiddleware` or an OAuth provider instead.
 
 If a client can't send custom headers at all, it can't use API key auth. Add [OAuth](/docs/guides/authentication) for that client instead of removing the check.
 
