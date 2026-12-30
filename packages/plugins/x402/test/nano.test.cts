@@ -175,6 +175,7 @@ const rejections: Array<
     {},
     /older than/,
   ],
+  ["undated (local_timestamp 0)", { localTimestamp: 0 }, {}, /did not report/],
   [
     "malformed hash",
     {},
@@ -203,6 +204,39 @@ for (const [name, blockOverrides, overrides, error] of rejections) {
     assert.match(!result.valid ? result.error : "", error);
   });
 }
+
+test("rejects a block whose node reports no local_timestamp", async () => {
+  const block = {
+    hash: newHash(),
+    previous: newHash(),
+    sent: BigInt(PRICE_RAW),
+  };
+  const dated = mockRpc(block);
+  const rpc: NanoRpc = async (body) => {
+    const result = { ...((await dated(body)) as Record<string, unknown>) };
+    delete result.local_timestamp;
+    return result;
+  };
+  const usedBlocks = new Set<string>();
+
+  const result = await verify(block, { rpc, usedBlocks });
+  assert.deepEqual(result, {
+    valid: false,
+    error: "Nano node did not report when it saw the block",
+  });
+  assert.equal(usedBlocks.size, 0);
+});
+
+test("an undated block is accepted when no maxPaymentAge is set", async () => {
+  const block = {
+    hash: newHash(),
+    previous: newHash(),
+    sent: BigInt(PRICE_RAW),
+    localTimestamp: 0,
+  };
+  const result = await verify(block, { maxPaymentAgeSeconds: undefined });
+  assert.equal(result.valid, true);
+});
 
 test("rejects: RPC errors and unknown blocks", async () => {
   const block = {

@@ -78,6 +78,7 @@ function nodeFor(state: { block?: NanoStateBlock; published: unknown[] }) {
         balance: block.balance,
         confirmed: "true",
         subtype: "send",
+        local_timestamp: String(Math.floor(Date.now() / 1000)),
         contents: { ...block },
       };
     }

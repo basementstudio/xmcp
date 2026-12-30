@@ -102,6 +102,7 @@ test("x402Provider takes a nano payment sent as a signed block", async () => {
         balance: block.balance,
         confirmed: "true",
         subtype: "send",
+        local_timestamp: String(Math.floor(Date.now() / 1000)),
         contents: { ...block },
       };
     }
@@ -172,6 +173,7 @@ test("x402Provider takes the MCP transport's PaymentPayload object in _meta", as
         balance: block.balance,
         confirmed: "true",
         subtype: "send",
+        local_timestamp: String(Math.floor(Date.now() / 1000)),
         contents: { ...block },
       };
     }
