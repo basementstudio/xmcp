@@ -15,7 +15,7 @@ export function jwtAuthMiddleware(
 ): RequestHandler {
   return (req: Request, res: Response, next: NextFunction) => {
     const authHeader = req.header("Authorization");
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    if (!authHeader || !/^bearer /i.test(authHeader)) {
       res.status(401).json({
         error: "Unauthorized: Missing or malformed Authorization header",
       });
