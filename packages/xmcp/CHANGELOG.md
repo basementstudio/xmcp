@@ -1,5 +1,16 @@
 # xmcp
 
+## 1.18.0
+
+### Minor Changes
+
+- 2d8f2ad: Import `getRequestContext` and the `RequestContext` type from `xmcp/request-context` to avoid bundling unrelated exports. Node servers that include Express now ship compressed MIME and character encoding tables.
+
+### Patch Changes
+
+- 97b3fc6: `jwtAuthMiddleware` accepts the `Bearer` scheme in any case, like the Next.js and Cloudflare adapters already do.
+- 28e8ae8: Let running requests finish when the standalone HTTP server receives `SIGTERM` or `SIGINT`, for up to 10 seconds. A second signal exits immediately.
+
 ## 1.17.0
 
 ### Minor Changes

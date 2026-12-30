@@ -1,5 +1,11 @@
 # create-xmcp-app
 
+## 1.18.0
+
+### Patch Changes
+
+- ca89f1b: Require `tar` 8.2.2 or later, which fixes GHSA-qxp6-2fh7-hvwj and GHSA-4fq2-59rh-c7cw.
+
 ## 1.17.0
 
 No changes in this release.
