@@ -2441,9 +2441,6 @@ importers:
       fs-extra:
         specifier: ^11.4.1
         version: 11.4.1
-      glob:
-        specifier: 15.0.5
-        version: 15.0.5
       is-docker:
         specifier: ^4.0.0
         version: 4.0.0
@@ -3174,9 +3171,6 @@ importers:
       fs-extra:
         specifier: ^11.4.1
         version: 11.4.1
-      glob:
-        specifier: 15.0.5
-        version: 15.0.5
       is-docker:
         specifier: ^4.0.0
         version: 4.0.0
