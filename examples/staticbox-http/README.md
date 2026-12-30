@@ -15,7 +15,7 @@ The browser keeps its cookies and logins between calls, so a site that was signe
 Use Node.js 26 and pnpm. Create a StaticBox browser and key:
 
 ```sh
-curl -sS -X POST 'https://staticbox.co/api/start?ref=xmcp'
+curl -sS -X POST 'https://staticbox.co/api/start'
 ```
 
 Copy `api_key` from the response. Open `claim_url` and confirm an email to keep the browser. StaticBox is a paid service with a free trial: see its [pricing](https://staticbox.co/pricing). From this repository's root:

@@ -36,7 +36,7 @@ cp examples/staticbox-http/.env.example examples/staticbox-http/.env
 Create a StaticBox browser and key:
 
 ```sh
-curl -sS -X POST 'https://staticbox.co/api/start?ref=xmcp'
+curl -sS -X POST 'https://staticbox.co/api/start'
 ```
 
 Configure `examples/staticbox-http/.env` with the returned `api_key` as `STATICBOX_API_KEY`, and a separate `MCP_API_KEY`. Generate the client secret with `openssl rand -hex 32`. Keep `.env` private. Every client request must include `MCP_API_KEY` as `x-api-key`; all clients share one browser and its saved logins.
