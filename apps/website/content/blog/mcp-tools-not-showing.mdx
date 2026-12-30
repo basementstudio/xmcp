@@ -1,0 +1,156 @@
+---
+title: "MCP Tools Not Showing in Claude or Cursor: Causes & Fixes"
+description: "Your MCP server connects, but a tool is missing in Claude or Cursor. Check what the server lists, then fix registration, filters, or a stale client."
+summary: "Your MCP server connects, but Claude or Cursor doesn't show a tool you wrote. Here's how to ask the server for its real tool list, the registration and visibility rules that hide a tool, and how to refresh the client once the server lists it."
+category: "guides"
+topic: "production"
+date: "2026-12-17"
+unlisted: true
+authors:
+  - valebearzotti
+ogDescription: "Check what your MCP server lists, then fix registration, filters, or a stale client."
+---
+
+The server connects, Claude Desktop or Cursor shows it as running, but a tool you wrote isn't in the list. Calling it by name fails with:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 7,
+  "error": { "code": -32602, "message": "Tool experimental-greeting not found" }
+}
+```
+
+There are two possible places the tool went missing: the server never listed it, or the client is showing an old list. Find out which before changing anything.
+
+## Quick diagnostic
+
+Ask the server for its tool names directly, without the client.
+
+For an HTTP server:
+
+```bash
+curl -s http://localhost:3001/mcp \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -H "mcp-protocol-version: 2025-06-18" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' \
+  | sed -n 's/^data: //p' | jq -r '.result.tools[].name'
+```
+
+Add the same auth header your client sends. A `401` here means the client can't see anything yet: see [MCP Server Returns 401 Unauthorized](/blog/mcp-server-401-unauthorized).
+
+For a STDIO server, pipe the handshake into the built file:
+
+```bash
+printf '%s\n' \
+  '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"check","version":"1"}}}' \
+  '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+  '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
+  | node /ABSOLUTE/PATH/TO/my-project/dist/stdio.js \
+  | jq -r 'select(.id == 2) | .result.tools[].name'
+```
+
+Both commands print one tool name per line and need [jq](https://jqlang.org/).
+
+- **The tool is missing from this output:** the server doesn't register it. Go to [server-side causes](#the-server-doesnt-list-the-tool).
+- **The tool is in this output but not in the client:** the client has an old list or a different server. Go to [client-side causes](#the-client-shows-an-old-list).
+
+The build line `Registered 14 tools` counts tool files. Disabled and excluded tools are counted there but not listed, so trust `tools/list`.
+
+## Reproduce it
+
+The [HTTP transport example](https://github.com/basementstudio/xmcp/tree/main/examples/http-transport) has two tools that are hidden on purpose. From a clone of the xmcp repository:
+
+```bash
+pnpm install
+pnpm --filter xmcp --filter @xmcp-dev/compiler build
+cd examples/http-transport
+pnpm build
+node dist/http.js
+```
+
+The build reports `Registered 14 tools`, but the quick diagnostic lists 12. `experimental-greeting` sets `enabled: false`:
+
+```typescript title="src/tools/experimental-greeting.ts"
+export const metadata: ToolMetadata = {
+  name: "experimental-greeting",
+  description: "A greeting that is not available yet",
+  tags: ["experimental"],
+  enabled: false,
+};
+```
+
+`internal-dashboard` is tagged `internal`, and the config excludes that tag:
+
+```typescript title="xmcp.config.ts"
+components: {
+  exclude: { tags: ["internal"] },
+},
+```
+
+A `tools/call` for either returns `Tool <name> not found` with code `-32602`.
+
+## The server doesn't list the tool
+
+Work through these in order:
+
+1. **`enabled: false` in the tool's metadata.** Remove it or set it to `true`. A disabled tool stays hidden even when `components.include` matches it.
+2. **A `components` rule hides it.** An `exclude` match by name or tag always wins. With `include` set, only matching names and tags are registered. Names are exact and case-sensitive. See [Component Visibility](/docs/configuration/components).
+3. **An `authorize` policy hides it for this caller.** A denied tool is absent from the listing and returns not-found on calls. Check which identity the client sends. See [authorizing components](/docs/core-concepts/middlewares#authorize-components) and [MCP Tool Permissions](/blog/mcp-tool-permissions-rbac).
+4. **The file is outside the tools directory.** Tools load from `src/tools` unless [`paths.tools`](/docs/configuration/custom-directories) says otherwise.
+5. **The name differs from what you expect.** The name comes from `metadata.name`, falling back to the file name. Search the `tools/list` output for the file name too.
+6. **The running build is old.** `node dist/http.js` and `dist/stdio.js` run the last build. Run `pnpm build` and restart the process, or use `pnpm dev` while developing.
+
+After each change, rebuild, restart, and run the quick diagnostic again.
+
+## The client shows an old list
+
+When `tools/list` is correct, the client is showing stale data or a different server:
+
+- **Restart Claude Desktop.** It reads `claude_desktop_config.json` at startup. Fully quit and reopen it after you change the config or rebuild a STDIO server.
+- **Refresh the server in Cursor.** Turn the server off and on in Cursor's MCP settings, or restart Cursor.
+- **Check the URL or path in the client config.** Make sure it points at the server you just rebuilt: the same port, `endpoint`, and absolute `dist/stdio.js` path.
+- **Wait out a cache hint.** If your config sets [`cacheHints`](/docs/configuration/caching) for `tools/list`, clients on protocol revision `2026-07-28` may reuse the list for that many milliseconds. The example above allows five minutes. Restart the client to fetch a fresh list, or lower `ttlMs` while you develop.
+
+Don't fix a missing tool by removing an `authorize` policy or a component rule that exists for a reason. Change the rule so it matches what you intend, and confirm with `tools/list`.
+
+## Verify the fix
+
+Run the quick diagnostic again. Expected result: the tool's name appears in the output. Then open the client, confirm the tool is listed, and call it with a valid input. In the example, removing `enabled: false` from `experimental-greeting`, rebuilding, and restarting raises the list to 13 tools.
+
+## Stateful and stateless servers
+
+xmcp's HTTP transport is stateless: it builds the tool list for every request from the same configuration and the current caller's credentials. Two clients with the same credentials always get the same list, and a restart or redeploy changes it for everyone at once.
+
+A stateful server can change its tools per session and tell connected clients with `notifications/tools/list_changed`. Under the `2026-07-28` revision, listings don't vary per connection; clients learn about changes through `subscriptions/listen`. See the [stateless migration guide](/blog/mcp-2026-07-28-stateless-migration).
+
+STDIO servers run one process per client. A rebuilt `dist/stdio.js` isn't used until the client starts a new process, which is why a restart is needed.
+
+## Tested with
+
+xmcp 1.17.0, `@modelcontextprotocol/server` 2.4.0, and Node.js 26.13.1 on macOS, using the `http-transport` and `stdio-transport` examples.
+
+## Common questions
+
+### Why does the build say my tool is registered when the client doesn't show it?
+
+The build counts tool files. `enabled: false`, `components` rules, and `authorize` policies apply when the server answers `tools/list`, so a counted tool can still be hidden.
+
+### Why does the MCP Inspector show the tool but Claude Desktop doesn't?
+
+The Inspector started a fresh connection, so it got the current list. Claude Desktop keeps the process or list it loaded at startup. Fully quit and reopen it.
+
+### Can a tool be visible to one user and not another?
+
+Yes, when an `authorize` policy filters by the caller's identity. Each request is evaluated with its own credentials, so check the tool list with the same credentials the user sends.
+
+### Does a hidden tool still get compiled?
+
+Yes. Component rules and `enabled: false` affect registration, not compilation. The module is still imported, so keep import-time code safe.
+
+## Next steps
+
+- **[Fix: MCP Server Won't Connect in Claude Desktop](/blog/fix-mcp-server-claude-desktop-connection)** if the server doesn't appear at all.
+- **[How to Debug Your MCP Server](/blog/how-to-debug-mcp-server)** for testing tools with the MCP Inspector.
+- **[MCP Tools vs Resources vs Prompts](/blog/mcp-tools-vs-resources-vs-prompts)** if what you wrote should be a resource or prompt instead.

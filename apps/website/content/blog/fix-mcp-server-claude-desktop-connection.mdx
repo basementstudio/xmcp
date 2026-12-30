@@ -5,7 +5,7 @@ summary: "A troubleshooting checklist for when your MCP server won't connect in 
 category: "guides"
 topic: "production"
 date: "2026-06-19"
-lastModified: "2026-10-23"
+lastModified: "2026-12-17"
 unlisted: true
 authors:
   - 0xkoller
@@ -54,6 +54,8 @@ Note this is different from Cursor, which _does_ take a `url` directly:
 ```
 
 If you copied a Cursor config into Claude Desktop, this mismatch is your problem.
+
+If the server requires an API key, pass it with `--header` and add `--no-oauth`, or `mcp-remote` treats the `401` as an OAuth challenge and opens a browser. See [MCP Server Returns 401 Unauthorized](/blog/mcp-server-401-unauthorized) for the full config. If the bridge logs `SseError: SSE error: Non-200 status code (405)`, it is using the legacy SSE transport or the wrong URL: see [MCP 405 Method Not Allowed and 406 Not Acceptable](/blog/mcp-405-method-not-allowed).
 
 ## 2. STDIO server logging to stdout
 
@@ -108,7 +110,27 @@ Claude Desktop doesn't resolve relative paths the way your shell does. A STDIO `
 
 A relative path like `./dist/stdio.js` will silently fail to launch.
 
-## 5. CORS for HTTP servers
+## 5. Pass environment variables to STDIO servers
+
+Claude Desktop doesn't start your STDIO server in the project directory, so xmcp can't load your project's `.env` file, which it reads from the current working directory. Tools that read `process.env` then get `undefined`. Pass the variables in the config instead:
+
+```json
+{
+  "mcpServers": {
+    "my-project": {
+      "command": "node",
+      "args": ["/ABSOLUTE/PATH/TO/my-project/dist/stdio.js"],
+      "env": {
+        "API_KEY": "your-api-key"
+      }
+    }
+  }
+}
+```
+
+The config file then holds a credential, so keep it out of version control and don't paste it into issues.
+
+## 6. CORS for HTTP servers
 
 If a browser client gets HTTP 403, check its `Origin` header. Even on localhost, xmcp rejects requests with that header by default. Add the client’s exact origin to [`http.cors.origin`](/docs/configuration/transports#cors) and rebuild. For example, an inspector running on port 6274 can use this configuration.
 
@@ -131,16 +153,16 @@ const config: XmcpConfig = {
 
 Native clients and command-line bridges typically omit `Origin`. If they receive a 403, check the server’s authorization policy and any proxy rules.
 
-## 6. Restart the client after editing config
+## 7. Restart the client after editing config
 
 Claude Desktop reads its config at startup. After any change to `claude_desktop_config.json`, **fully quit and reopen** the app — not just close the window. Until you do, you're testing the old config.
 
-## 7. Validate the JSON
+## 8. Validate the JSON
 
 A trailing comma or missing brace in `claude_desktop_config.json` makes the whole file invalid, and every server silently disappears. Validate it locally if servers vanished after an edit; configuration can contain credentials.
 
 ## Still stuck?
 
-Work down the list and check the client's error output before changing server settings. If your HTTP server connects but drops with a "Session not found" error after a redeploy, that's a different, transport-level issue covered in [MCP "Session not found" (HTTP 404): Causes & Fixes](/blog/mcp-session-not-found-error).
+Work down the list and check the client's error output before changing server settings. If the server connects but a tool is missing, see [MCP Tools Not Showing in Claude or Cursor](/blog/mcp-tools-not-showing). If your HTTP server connects but drops with a "Session not found" error after a redeploy, that's a different, transport-level issue covered in [MCP "Session not found" (HTTP 404): Causes & Fixes](/blog/mcp-session-not-found-error).
 
 For the full connection reference, see the [connecting docs](/docs/getting-started/connecting). If you're just getting started, the [build guide](/blog/build-mcp-server-typescript) walks through a working setup end to end.
