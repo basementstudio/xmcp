@@ -2481,7 +2481,7 @@ importers:
         specifier: ^7.0.1
         version: 7.0.1
       tar:
-        specifier: 8.2.3
+        specifier: ^8.2.3
         version: 8.2.3
     devDependencies:
       '@types/fs-extra':
