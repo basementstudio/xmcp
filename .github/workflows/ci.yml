@@ -44,6 +44,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @xmcp-dev/e2e typecheck
       - run: pnpm --filter @xmcp-dev/cli test
+      - name: Verify OAuth resource metadata discovery
+        run: pnpm --filter @xmcp-dev/e2e exec node --import tsx --test src/tests/oauth-metadata.test.ts
       - run: pnpm --filter @xmcp-dev/descope build
       - run: pnpm --filter @xmcp-dev/descope test
       - run: pnpm --filter descope-http-example exec node ../../packages/xmcp/dist/cli.js build
