@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { Socket } from "node:net";
 
 import {
   NodeMcpRequestHandler,
@@ -40,6 +41,10 @@ import { cors } from "./cors";
 import { isOriginAllowed } from "./cors/origin";
 import { DEFAULT_CORS_CONFIG } from "./cors/defaults";
 
+// Open subscription streams never finish on their own, so the wait for running
+// requests needs a limit. 10 seconds is also Docker's default stop grace period.
+const SHUTDOWN_TIMEOUT_MS = 10_000;
+
 // Stateless HTTP Transport wrapper. Protocol handling is delegated to the MCP
 // SDK's createMcpHandler, which serves 2026-07-28 requests natively and
 // answers 2025-era traffic through its stateless fallback (a fresh server per
@@ -56,6 +61,7 @@ export class StatelessStreamableHTTPTransport {
   private providers: Provider[] | undefined;
   private mcpHandler: McpHttpHandler;
   private nodeMcpHandler: NodeMcpRequestHandler;
+  private shuttingDown = false;
 
   constructor(
     createServerFn: () => Promise<McpServer>,
@@ -283,12 +289,37 @@ export class StatelessStreamableHTTPTransport {
   private setupShutdownHandlers(): void {
     process.on("SIGINT", this.shutdown.bind(this));
     process.on("SIGTERM", this.shutdown.bind(this));
+
+    // A busy keep-alive socket can outlive server.close(). HTTP/1.1 pipelining
+    // lets several requests share it, so only the last response can end it.
+    const pending = new WeakMap<Socket, number>();
+    this.server.on("request", ({ socket }, res) => {
+      pending.set(socket, (pending.get(socket) ?? 0) + 1);
+      res.once("finish", () => {
+        const remaining = pending.get(socket)! - 1;
+        if (remaining > 0) {
+          pending.set(socket, remaining);
+          return;
+        }
+        pending.delete(socket);
+        if (this.shuttingDown) socket.end();
+      });
+    });
   }
 
+  /**
+   * Stops accepting connections and exits once running requests finish or
+   * SHUTDOWN_TIMEOUT_MS passes. A second call exits at once.
+   */
   public shutdown(): void {
+    if (this.shuttingDown) process.exit(0);
+    this.shuttingDown = true;
     this.log("Shutting down server");
-    void this.mcpHandler.close();
-    this.server.close();
-    process.exit(0);
+
+    // Closing the MCP handler aborts running requests, so it has to come last.
+    const exit = () =>
+      void this.mcpHandler.close().finally(() => process.exit(0));
+    this.server.close(exit);
+    setTimeout(exit, SHUTDOWN_TIMEOUT_MS);
   }
 }

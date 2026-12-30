@@ -23,7 +23,7 @@ export async function startHttpServer(fixture: Fixture, logName: string) {
     const ready = await running.waitForOutput(
       /(?:E2E_READY |MCP Server running on )(http:\/\/127\.0\.0\.1:\d+\/mcp)/
     );
-    return { url: ready[1], close: running.stop, output: running.output };
+    return { ...running, url: ready[1], close: running.stop };
   } catch (error) {
     await running.stop();
     throw new Error(

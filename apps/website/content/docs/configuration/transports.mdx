@@ -78,6 +78,17 @@ does not change the server's advertised `listChanged` capabilities.
 The [HTTP transport example](https://github.com/basementstudio/xmcp/tree/main/examples/http-transport#subscription-streams)
 sets the limit to `0` and includes a runnable request demonstrating the refusal.
 
+### Graceful shutdown
+
+On `SIGTERM` or `SIGINT`, the standalone HTTP server stops accepting connections
+and lets running requests finish before the process exits. After 10 seconds it
+exits anyway, which also ends open subscription streams and any tool call still
+running. A second signal exits immediately.
+
+Give your platform a stop grace period longer than 10 seconds to use the full
+limit. With the framework adapters, your host application owns the server and
+its shutdown.
+
 ### CORS
 
 By default, xmcp accepts MCP requests without an `Origin` header and returns HTTP 403 when one is present. To use a browser client, including a same-origin app or a local inspector, list its exact origin (scheme, hostname and non-default port, without a trailing slash). Rebuild and restart after changing the configuration.
