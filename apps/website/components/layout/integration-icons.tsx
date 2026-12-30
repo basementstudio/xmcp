@@ -74,6 +74,23 @@ export const IntegrationIcons = {
       />
     </BrandIcon>
   ),
+  // https://staticbox.co/favicon.svg (official mark, monochrome, retrieved December 25, 2026)
+  staticbox: (props: IconProps) => (
+    <BrandIcon {...props} viewBox="5 5 22 22">
+      <rect
+        x="7"
+        y="8"
+        width="18"
+        height="16"
+        rx="3"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.4"
+      />
+      <path d="M7 12.5h18" stroke="currentColor" strokeWidth="2.4" />
+      <circle cx="16" cy="18.5" r="2.4" />
+    </BrandIcon>
+  ),
 
   // https://sentry.io/about/media-resources/ (symbol, without the wordmark)
   sentry: (props: IconProps) => (

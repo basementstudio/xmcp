@@ -11,6 +11,7 @@ const PROVIDER_FALLBACKS: Record<string, string> = {
   x: "/templates/x.svg",
   grok: "/templates/grok.svg",
   browserbase: "/templates/browserbase.svg",
+  staticbox: "/templates/staticbox.svg",
   firecrawl: "/templates/firecrawl.svg",
   github: "/templates/github.svg",
   linear: "/templates/linear.svg",
