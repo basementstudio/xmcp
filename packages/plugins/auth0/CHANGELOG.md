@@ -1,5 +1,11 @@
 # @xmcp-dev/auth0
 
+## 1.0.3
+
+### Patch Changes
+
+- 2f3222d: Send the full protected resource metadata URL in 401 responses so MCP clients can follow it.
+
 ## 1.0.2
 
 ### Patch Changes
