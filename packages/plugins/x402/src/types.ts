@@ -12,6 +12,7 @@ import {
   type NanoPaymentStore,
   type NanoRpc,
 } from "./nano.js";
+import type { ReceiptSigner } from "./receipt.js";
 
 export type PaymentRequirements = PaymentRequirementsV2 | PaymentRequirementsV1;
 
@@ -88,6 +89,21 @@ export const x402ConfigSchema = z.object({
       x402Version: z.union([z.literal(1), z.literal(2)]).optional(),
     })
     .optional(),
+  /**
+   * Add a signed receipt to the result of each paid call, in the format of
+   * the x402 `offer-receipt` extension. Signed with ML-DSA-65, which needs
+   * Node.js 24.7 or later.
+   */
+  receipts: z
+    .object({
+      /** Id of the signing key, a DID URL such as `did:web:example.com#key-1` */
+      kid: z.string().min(1),
+      /** ML-DSA-65 private key in PEM format */
+      privateKey: z.string().min(1),
+      /** Name the payment transaction in the receipt */
+      includeTransaction: z.boolean().optional(),
+    })
+    .optional(),
   defaults: z
     .object({
       price: z.number().min(0).optional().default(0.01),
@@ -106,6 +122,7 @@ export interface X402ToolContext {
   config: X402Config;
   /** Nano block hashes already used to pay for a call */
   nanoBlocks?: NanoPaymentStore;
+  signReceipt?: ReceiptSigner;
 }
 
 /**

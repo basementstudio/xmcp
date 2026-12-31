@@ -27,6 +27,7 @@ import { isValidNanoAddress, type NanoPaymentStore } from "./nano.js";
 import { createNanoFileStore } from "./nano-store.js";
 import { toPaymentHeader } from "./payment-header.js";
 import { extractRequestId } from "./request-id.js";
+import { createReceiptSigner, type X402SignedReceipt } from "./receipt.js";
 
 interface PendingSettlement {
   payload: PaymentPayload;
@@ -64,6 +65,7 @@ function x402Middleware(config: X402Config): RequestHandler {
   const nanoBlocks: NanoPaymentStore = config.nano?.claimsFile
     ? createNanoFileStore(config.nano.claimsFile)
     : new Set<string>();
+  const signReceipt = config.receipts && createReceiptSigner(config.receipts);
 
   return async (req: Request, res: Response, next: NextFunction) => {
     const paidToolResult = findPaidToolInRequest(req);
@@ -100,6 +102,7 @@ function x402Middleware(config: X402Config): RequestHandler {
       toolOptions,
       config,
       nanoBlocks,
+      signReceipt,
     };
 
     toolContextProvider(toolCtx, async () => {
@@ -302,7 +305,34 @@ async function handleSettlement(
     }
   }
 
-  return addPaymentResponseToMeta(body, settlement);
+  return addPaymentResponseToMeta(
+    body,
+    settlement,
+    issueReceipt(settlement, requirements, context)
+  );
+}
+
+function issueReceipt(
+  settlement: Awaited<ReturnType<typeof settlePayment>>,
+  requirements: PaymentRequirements,
+  context?: X402PaymentContext
+): X402SignedReceipt | undefined {
+  const { signReceipt, toolName } = getToolContext();
+  const payer = settlement.payer || context?.payer;
+  if (!signReceipt || !settlement.success || !payer) return undefined;
+
+  try {
+    return signReceipt({
+      network: networkIdOf(settlement.network || requirements.network),
+      resourceUrl: `mcp://tool/${toolName}`,
+      payer,
+      transaction: settlement.transaction,
+    });
+  } catch (error) {
+    // The payment is settled, so the caller still gets the tool result
+    logError("Could not sign receipt:", error);
+    return undefined;
+  }
 }
 
 function isToolError(body: unknown): boolean {
@@ -324,7 +354,8 @@ function addPaymentResponseToMeta(
     transaction?: string;
     network?: string;
     payer?: string;
-  }
+  },
+  receipt?: X402SignedReceipt
 ): unknown {
   if (!body || typeof body !== "object") return body;
 
@@ -340,6 +371,9 @@ function addPaymentResponseToMeta(
       transaction: settlement.transaction,
       network: settlement.network,
       payer: settlement.payer,
+      ...(receipt && {
+        extensions: { "offer-receipt": { info: { receipt } } },
+      }),
     };
   }
 

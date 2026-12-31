@@ -9,6 +9,13 @@ export default x402Provider({
     currency: "USDC",
     network: "base-sepolia",
   },
+  // Sign a receipt for each paid call when a key is given
+  receipts: process.env.X402_RECEIPT_KEY
+    ? {
+        kid: process.env.X402_RECEIPT_KID ?? "did:web:localhost#receipts-1",
+        privateKey: process.env.X402_RECEIPT_KEY,
+      }
+    : undefined,
   nano: {
     wallet: process.env.X402_NANO_WALLET,
     rpc: process.env.X402_NANO_RPC,

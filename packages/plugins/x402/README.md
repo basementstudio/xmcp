@@ -125,6 +125,11 @@ interface X402Config {
     requireBinding?: boolean;
     x402Version?: 1 | 2; // version of the unpaid offer, default 1
   };
+  receipts?: {
+    kid: string;
+    privateKey: string; // ML-DSA-65, PEM
+    includeTransaction?: boolean; // default false
+  };
   defaults?: {
     price?: number;
     currency?: string;
@@ -325,6 +330,53 @@ block) to `plan.payTo` of exactly `plan.amountRaw` counted from
 `previousBalanceRaw`, and, for a bound offer, carries `plan.representative`.
 If the server answers that the block was published but is not confirmed yet,
 retry with `nanoPaymentPayload(plan, blockHash)` rather than signing again.
+
+## Signed receipts
+
+Set `receipts` to add a signed receipt to the result of each paid call. The caller can keep it as proof that your server accepted the payment and returned a result. Receipts are off by default.
+
+```typescript
+// src/middleware.ts
+import { x402Provider } from "@xmcp-dev/x402";
+
+export default x402Provider({
+  wallet: process.env.X402_WALLET!,
+  receipts: {
+    kid: "did:web:api.example.com#receipts-1",
+    privateKey: process.env.X402_RECEIPT_KEY!,
+  },
+});
+```
+
+The receipt uses the JWS format of the x402 [`offer-receipt` extension](https://github.com/x402-foundation/x402/blob/main/specs/extensions/extension-offer-and-receipt.md) and is signed with ML-DSA-65, a post-quantum signature algorithm. The payment itself is signed as before. This needs Node.js 24.7 or later; without `receipts`, the supported Node.js versions stay the same.
+
+Create a signing key, and keep it separate from your wallet key:
+
+```bash
+node -e 'console.log(crypto.generateKeyPairSync("ml-dsa-65").privateKey.export({ type: "pkcs8", format: "pem" }))'
+```
+
+The receipt is in the result under `_meta["x402/payment-response"].extensions["offer-receipt"].info.receipt`. It names the tool, the network, the payer and the time. The transaction is left out for privacy; set `includeTransaction: true` to add it. A receipt adds about 5 KB to the result.
+
+A client checks it with `verifyReceipt`:
+
+```typescript
+import { verifyReceipt } from "@xmcp-dev/x402";
+
+const { receipt } =
+  result._meta["x402/payment-response"].extensions["offer-receipt"].info;
+
+// Throws unless the server's key signed this receipt
+const paid = verifyReceipt(receipt, {
+  kid: "did:web:api.example.com#receipts-1",
+  publicKey: serverPublicKey, // PEM or JWK, from a source you trust
+});
+
+// Then compare it with your own payment
+if (paid.resourceUrl !== "mcp://tool/greet" || paid.payer !== myAddress) {
+  throw new Error("Receipt is for another payment");
+}
+```
 
 ## License
 
