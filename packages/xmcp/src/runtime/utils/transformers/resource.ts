@@ -40,17 +40,20 @@ export type McpResourceHandler = (
  * 1. Extracts parameters from the URI based on the resource file path
  * 2. Passes the parameters to the user's handler
  * 3. Transforms string responses into the required ReadResourceResult format
- * 4. Ensures the URI is included in the response content
+ * 4. Ensures the URI and the declared MIME type are included in the response content
  *
  * @param handler - The user's resource handler function
  * @param filePath - The resource file path (used to extract URI template and parameters)
+ * @param schema - The user's Zod schema for the parameters
+ * @param mimeType - The MIME type declared in the resource metadata
  * @returns A transformed handler compatible with McpServer.registerResource
  * @throws Error if the handler returns an invalid response type
  */
 export function transformResourceHandler(
   handler: UserResourceHandler,
   filePath: string,
-  schema: ZodRawShape = {}
+  schema: ZodRawShape = {},
+  mimeType?: string
 ): McpResourceHandler {
   const resourceInfo = composeUriFromPath(filePath);
 
@@ -78,56 +81,70 @@ export function transformResourceHandler(
       return response;
     }
 
-    // transform string response to ReadResourceResult
-    if (typeof response === "string") {
-      return {
-        contents: [
-          {
-            uri: uri.href,
-            text: response,
-          },
-        ],
-      };
-    }
+    return toReadResourceResult(response, uri, mimeType);
+  };
+}
 
-    // validate response format
-    if (
-      !response ||
-      typeof response !== "object" ||
-      !Array.isArray(response.contents)
-    ) {
-      const responseType = response === null ? "null" : typeof response;
-      const responseValue =
-        response === undefined
-          ? "undefined"
-          : response === null
-            ? "null"
-            : typeof response === "object"
-              ? JSON.stringify(response, null, 2)
-              : String(response);
+/**
+ * Transforms what a resource handler returned into a ReadResourceResult. A
+ * content item without a URI gets that of the resource. An item of the resource
+ * itself also gets the declared MIME type when it has none.
+ *
+ * @throws Error if the handler returned an invalid response type
+ */
+export function toReadResourceResult(
+  response: ReadResourceResult | string,
+  uri: URL,
+  mimeType?: string
+): ReadResourceResult {
+  const defaults = { uri: uri.href, ...(mimeType && { mimeType }) };
 
-      throw new Error(
-        `Resource handler must return a ReadResourceResult, InputRequiredResult, or string. ` +
-          `Got ${responseType}: ${responseValue}\n\n` +
-          `Expected ReadResourceResult format:\n` +
-          `{\n` +
-          `  contents: [\n` +
-          `    { uri: "resource://uri", text: "content here" },\n` +
-          `    { uri: "resource://uri", mimeType: "application/json", text: "json content" },\n` +
-          `    { uri: "resource://uri", blob: base64data }\n` +
-          `  ]\n` +
-          `}`
-      );
-    }
+  // transform string response to ReadResourceResult
+  if (typeof response === "string") {
+    return {
+      contents: [{ ...defaults, text: response }],
+    };
+  }
 
-    // ensure all content items have the URI set
-    response.contents.forEach((content) => {
-      if (!content.uri) {
-        content.uri = uri.href;
-      }
-    });
+  // validate response format
+  if (
+    !response ||
+    typeof response !== "object" ||
+    !Array.isArray(response.contents)
+  ) {
+    const responseType = response === null ? "null" : typeof response;
+    const responseValue =
+      response === undefined
+        ? "undefined"
+        : response === null
+          ? "null"
+          : typeof response === "object"
+            ? JSON.stringify(response, null, 2)
+            : String(response);
 
-    return response;
+    throw new Error(
+      `Resource handler must return a ReadResourceResult, InputRequiredResult, or string. ` +
+        `Got ${responseType}: ${responseValue}\n\n` +
+        `Expected ReadResourceResult format:\n` +
+        `{\n` +
+        `  contents: [\n` +
+        `    { uri: "resource://uri", text: "content here" },\n` +
+        `    { uri: "resource://uri", mimeType: "application/json", text: "json content" },\n` +
+        `    { uri: "resource://uri", blob: base64data }\n` +
+        `  ]\n` +
+        `}`
+    );
+  }
+
+  // ensure all content items have the URI and the declared MIME type set, on a
+  // copy: a template handler can return the same object for different URIs
+  return {
+    ...response,
+    contents: response.contents.map((content) =>
+      !content.uri || content.uri === uri.href
+        ? { ...defaults, ...content, uri: uri.href }
+        : content
+    ),
   };
 }
 
