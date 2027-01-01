@@ -49,11 +49,13 @@ for (const uri of ["static://report", "template://report/1"]) {
       contents: [
         { text: "{}" },
         { uri: "other://logo", mimeType: "image/png", blob: "AAAA" },
+        { uri: "other://icon", blob: "AAAA" },
       ],
     }));
     assert.deepEqual(await read(uri), [
       { uri, mimeType: "application/json", text: "{}" },
       { uri: "other://logo", mimeType: "image/png", blob: "AAAA" },
+      { uri: "other://icon", blob: "AAAA" },
     ]);
   });
 

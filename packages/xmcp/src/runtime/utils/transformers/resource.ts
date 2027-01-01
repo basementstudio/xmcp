@@ -87,7 +87,8 @@ export function transformResourceHandler(
 
 /**
  * Transforms what a resource handler returned into a ReadResourceResult. A
- * content item without a URI or a MIME type gets that of the resource.
+ * content item without a URI gets that of the resource. An item of the resource
+ * itself also gets the declared MIME type when it has none.
  *
  * @throws Error if the handler returned an invalid response type
  */
@@ -139,11 +140,11 @@ export function toReadResourceResult(
   // copy: a template handler can return the same object for different URIs
   return {
     ...response,
-    contents: response.contents.map((content) => ({
-      ...defaults,
-      ...content,
-      uri: content.uri || defaults.uri,
-    })),
+    contents: response.contents.map((content) =>
+      !content.uri || content.uri === uri.href
+        ? { ...defaults, ...content, uri: uri.href }
+        : content
+    ),
   };
 }
 
