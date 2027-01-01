@@ -77,6 +77,11 @@ export default function handler({ userId }: InferSchema<typeof schema>) {
 }
 ```
 
+Parameter values are percent-decoded before they reach the schema and the
+handler: reading `users://Ada%20Lovelace/profile` passes `Ada Lovelace` as
+`userId`. An encoded slash (`%2F`) becomes `/`, so validate a value before using
+it in a file path.
+
 ## Resource-template completion
 
 Export a `complete` object from a dynamic resource file to suggest values for

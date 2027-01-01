@@ -79,6 +79,20 @@ function getClientBundle(
   return null;
 }
 
+/**
+ * The value a client put into a URI template variable. Expanding a template
+ * percent-encodes it, and the SDK matches the URI without decoding it again.
+ */
+function decodeVariable(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    // Not percent-encoded, such as a plain "100%".
+    return value;
+  }
+}
+
 /** Loads resources and injects them into the server */
 export function addResourcesToServer(
   server: McpServer,
@@ -310,7 +324,7 @@ export function addResourcesToServer(
         // validate parameters against schema
         const validatedParams: Record<string, any> = {};
         for (const paramName of resourceInfo.parameters) {
-          const paramValue = variables[paramName];
+          const paramValue = decodeVariable(variables[paramName]);
           const paramSchema = resourceSchema[paramName];
 
           if (paramValue === undefined) {
