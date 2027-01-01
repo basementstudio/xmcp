@@ -2,6 +2,7 @@ import {
   McpServer,
   ReadResourceResult,
   ResourceTemplate,
+  isInputRequiredResult,
 } from "@modelcontextprotocol/server";
 import { ZodRawShape } from "zod/v3";
 
@@ -13,7 +14,10 @@ import { pathToToolNameDjb2, pathToToolNameMd5 } from "./path-to-tool-name";
 import { generateUIHTML } from "./react/generate-html";
 import { ResourceFile } from "./server";
 import { isZodRawShape, pathToName } from "./tools";
-import { transformResourceHandler } from "./transformers/resource";
+import {
+  toReadResourceResult,
+  transformResourceHandler,
+} from "./transformers/resource";
 import { flattenMeta } from "./ui/flatten-meta";
 import { composeUriFromPath } from "./utils/resource-uri-composer";
 
@@ -276,7 +280,8 @@ export function addResourcesToServer(
     const transformedHandler = transformResourceHandler(
       handler,
       path,
-      resourceSchema
+      resourceSchema,
+      resourceConfig.mimeType
     );
 
     if (resourceInfo.type === "direct") {
@@ -330,9 +335,9 @@ export function addResourcesToServer(
         let response = handler(validatedParams, extra);
         if (response instanceof Promise) response = await response;
 
-        return typeof response === "string"
-          ? { contents: [{ uri: uri.href, text: response }] }
-          : response;
+        return isInputRequiredResult(response)
+          ? response
+          : toReadResourceResult(response, uri, resourceConfig.mimeType);
       };
 
       onRegister?.(resourceConfig.name, resourceTemplate);
