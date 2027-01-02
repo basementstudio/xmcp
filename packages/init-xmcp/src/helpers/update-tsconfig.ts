@@ -24,11 +24,11 @@ function getDefaultInclude(tsconfig: TsConfig, tsconfigPath: string): string[] {
   );
 
   // `raw` also has what the config inherits through `extends`
-  if (raw.files) {
-    return [];
-  }
   if (raw.include) {
     return raw.include;
+  }
+  if (raw.files) {
+    return [];
   }
 
   // Otherwise it compiles the whole project: one entry per file or folder in its root

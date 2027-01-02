@@ -151,21 +151,40 @@ describe("updateTsConfig", () => {
       ]);
     });
 
-    it("adds no sources to a config with files", () => {
+    it("keeps an inherited include next to files", () => {
       write({
-        "tsconfig.base.json": { include: ["**/*.ts"] },
+        "tsconfig.base.json": { include: ["src"] },
         "tsconfig.json": {
           extends: "./tsconfig.base.json",
-          files: ["src/main.ts"],
+          files: ["types/global.d.ts"],
         },
+        "types/global.d.ts": "",
         "src/main.ts": "",
-        "src/scratch.ts": "",
+        "xmcp-env.d.ts": "",
       });
 
       updateTsConfig(tempDir);
 
       assert.deepStrictEqual(compiledFiles("tsconfig.json"), [
         path.join("src", "main.ts"),
+        path.join("types", "global.d.ts"),
+        "xmcp-env.d.ts",
+      ]);
+    });
+
+    it("adds no sources to a config with only files", () => {
+      write({
+        "tsconfig.json": { files: ["src/main.ts"] },
+        "src/main.ts": "",
+        "src/scratch.ts": "",
+        "xmcp-env.d.ts": "",
+      });
+
+      updateTsConfig(tempDir);
+
+      assert.deepStrictEqual(compiledFiles("tsconfig.json"), [
+        path.join("src", "main.ts"),
+        "xmcp-env.d.ts",
       ]);
     });
   });
